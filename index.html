@@ -15,6 +15,41 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/assets/aistudio/logo_notman-removebg-preview_018c3618.png"
+    />
+    <link
+      rel="shortcut icon"
+      type="image/png"
+      href="/assets/aistudio/logo_notman-removebg-preview_018c3618.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="/assets/aistudio/logo_notman-removebg-preview_018c3618.png"
+    />
+    <script>
+      window.__handleSafeLogoError = function (img) {
+        if (!img) return;
+        var step = parseInt(img.getAttribute("data-logo-fallback-step") || "0", 10);
+        if (step === 0) {
+          img.setAttribute("data-logo-fallback-step", "1");
+          img.src = "/assets/aistudio/logo_notman-removebg-preview_018c3618.png";
+        } else if (step === 1) {
+          img.setAttribute("data-logo-fallback-step", "2");
+          img.src = "./assets/aistudio/logo_notman-removebg-preview_018c3618.png";
+        } else if (step === 2) {
+          img.setAttribute("data-logo-fallback-step", "3");
+          img.onerror = null;
+          img.src =
+            "data:image/svg+xml;utf8," +
+            encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0284c7"/><rect x="19" y="16" width="26" height="32" rx="3" fill="#ffffff"/><path d="M24 26h16M24 33h16M24 40h10" stroke="#0284c7" stroke-width="3" stroke-linecap="round"/></svg>'
+            );
+        }
+      };
+    </script>
     <style id="tailwind-compiled">/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer properties;
 @layer theme, base, components, utilities;
@@ -2428,6 +2463,7 @@
               <img
                 src="/assets/aistudio/logo_internal_32667169.png"
                 alt="Logo Language Center"
+                onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)"
                 class="h-7 sm:h-8 w-auto object-contain"
               />
             </span>
@@ -4040,7 +4076,7 @@
       // KONFIGURASI GOOGLE APPS SCRIPT WEB APP URL
       // Ganti placeholder di bawah ini dengan URL /exec hasil deploy Apps Script Anda.
       // =========================================================================
-      const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzyOk4wuei4PFhDfdJPa8d-u3BkMeEOBNUhd7EyCpSW6aOOGI1gNEko6VkIAkVKcvtEVg/exec";
+      const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzmstBQ7usDHeKEaAaw2QaHiqQbs5V77eSME1qNVxpd1XGWSQ0sCZJAAtnPnG2w6TAi/exec";
       const ADMIN_PIN = "0258";
 
       (function () {
@@ -4381,6 +4417,79 @@
           return submissions.filter((s) => s.cabang === cabang && s.quotaCycle === cycle).length;
         }
 
+        function isValidImageSource(src) {
+          const s = String(src || "").trim();
+          if (!s) return false;
+          return (
+            s.startsWith("data:image/") ||
+            s.startsWith("https://") ||
+            s.startsWith("http://") ||
+            s.startsWith("/")
+          );
+        }
+
+        function buildSheetsSafeSubmission(sub, maxCellChars) {
+          const limit = maxCellChars || 45000;
+          const safeParafPengaju =
+            sub.parafPengaju && sub.parafPengaju.length <= limit ? sub.parafPengaju : null;
+          const safeParafKacab =
+            sub.parafKacab && sub.parafKacab.length <= limit ? sub.parafKacab : null;
+
+          let safeItems = (sub.items || []).map((it) => Object.assign({}, it));
+          if (JSON.stringify(safeItems).length > limit) {
+            safeItems = safeItems.map((it) =>
+              Object.assign({}, it, {
+                buktiBase64: "",
+              })
+            );
+          }
+
+          return Object.assign({}, sub, {
+            items: safeItems,
+            parafPengaju: safeParafPengaju,
+            parafKacab: safeParafKacab,
+          });
+        }
+
+        function buildSubmitNotaPayload(sub) {
+          const safeData = buildSheetsSafeSubmission(sub, 45000);
+          const itemsSummary = (sub.items || [])
+            .map(
+              (it) =>
+                it.namaItem +
+                " (" +
+                it.qty +
+                " x " +
+                formatRupiah(it.hargaSatuan) +
+                " = " +
+                formatRupiah(it.total) +
+                ")"
+            )
+            .join("; ");
+          return {
+            action: "submit_nota",
+            sheetName: sub.cabang,
+            cabang: sub.cabang,
+            id: sub.id,
+            ticketNumber: sub.ticketNumber,
+            nomorNotaManual: sub.nomorNotaManual,
+            tanggalNota: sub.tanggalNota,
+            namaPengaju: sub.namaPengaju,
+            namaKacab: sub.namaKacab,
+            namaVendor: sub.namaVendor,
+            alamatVendor: sub.alamatVendor,
+            noPonselVendor: sub.noPonselVendor,
+            metodePembayaran: sub.metodePembayaran,
+            itemsSummary: itemsSummary,
+            grandTotal: sub.grandTotal,
+            status: sub.status,
+            quotaCycle: sub.quotaCycle,
+            branchSeq: sub.branchSeq,
+            createdAtIso: sub.createdAtIso,
+            data: safeData,
+          };
+        }
+
         async function postToAppsScript(payload, options) {
           const opts = options || {};
           if (!isAppsScriptConfigured()) {
@@ -4394,7 +4503,8 @@
             });
             let data = null;
             try {
-              data = await res.json();
+              const text = await res.text();
+              data = text ? JSON.parse(text) : null;
             } catch {
               data = null;
             }
@@ -4412,6 +4522,8 @@
           if (!isAppsScriptConfigured()) {
             return { ok: false, mode: "local", data: null };
           }
+          let controller = null;
+          let timeoutId = null;
           try {
             const url = new URL(WEB_APP_URL);
             if (params && typeof params === "object") {
@@ -4422,18 +4534,26 @@
                 }
               });
             }
+            if (typeof AbortController !== "undefined") {
+              controller = new AbortController();
+              timeoutId = window.setTimeout(() => controller.abort(), 7000);
+            }
             // Request GET tanpa custom header agar tidak memicu CORS preflight
             const res = await fetch(url.toString(), {
               method: "GET",
+              signal: controller ? controller.signal : undefined,
             });
             if (!res.ok) {
               return { ok: false, mode: "local", data: null };
             }
-            const data = await res.json();
+            const text = await res.text();
+            const data = text ? JSON.parse(text) : null;
             return { ok: true, mode: "online", data: data };
           } catch (err) {
             console.warn("Pembacaan data Google Apps Script gagal, menggunakan data lokal:", err);
             return { ok: false, mode: "local", data: null };
+          } finally {
+            if (timeoutId !== null) window.clearTimeout(timeoutId);
           }
         }
 
@@ -4682,6 +4802,7 @@
                 payload = {
                   action: "approve_nota",
                   sheetName: sub.cabang,
+                  cabang: sub.cabang,
                   ticketNumber: sub.ticketNumber,
                   status: "Disetujui",
                   approvedAtIso: sub.approvedAtIso,
@@ -4689,19 +4810,17 @@
                   nomorNotaManual: sub.nomorNotaManual,
                 };
               } else if (task.syncType === "upload_paraf") {
+                const safeSub = buildSheetsSafeSubmission(sub, 45000);
                 payload = {
                   action: "upload_paraf",
                   sheetName: sub.cabang,
+                  cabang: sub.cabang,
                   ticketNumber: sub.ticketNumber,
-                  parafPengaju: sub.parafPengaju,
-                  parafKacab: sub.parafKacab,
+                  parafPengaju: safeSub.parafPengaju,
+                  parafKacab: safeSub.parafKacab,
                 };
               } else {
-                payload = {
-                  action: "submit_nota",
-                  sheetName: sub.cabang,
-                  data: sub,
-                };
+                payload = buildSubmitNotaPayload(sub);
               }
 
               const res = await postToAppsScript(payload, { silent: true });
@@ -4892,14 +5011,14 @@
             reader.onerror = () => reject(new Error("Gagal membaca file."));
             reader.onload = () => {
               const result = String(reader.result || "");
-              if (file.size <= 350 * 1024) {
+              if (file.size <= 25 * 1024) {
                 resolve(result);
                 return;
               }
               const img = new Image();
               img.onerror = () => resolve(result);
               img.onload = () => {
-                const maxDim = (options && options.maxDim) || 1100;
+                const maxDim = (options && options.maxDim) || 800;
                 let w = img.width;
                 let h = img.height;
                 if (w > maxDim || h > maxDim) {
@@ -4919,9 +5038,11 @@
                   resolve(result);
                   return;
                 }
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, w, h);
                 ctx.drawImage(img, 0, 0, w, h);
-                const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
-                resolve(canvas.toDataURL(mime, 0.8));
+                const compressed = canvas.toDataURL("image/jpeg", 0.65);
+                resolve(compressed.length < result.length ? compressed : result);
               };
               img.src = result;
             };
@@ -4970,16 +5091,16 @@
             )
             .join("");
 
-          const parafPengajuBox = sub.parafPengaju
+          const parafPengajuBox = isValidImageSource(sub.parafPengaju)
             ? '<img src="' +
               escapeHtml(sub.parafPengaju) +
-              '" alt="Paraf Pengaju" class="mx-auto max-h-14 object-contain" />'
+              '" alt="Paraf Pengaju" onerror="this.style.display=\'none\'" class="mx-auto max-h-14 object-contain" />'
             : '<div class="flex h-14 items-center justify-center text-[10px] italic text-slate-400">(Belum ada paraf)</div>';
 
-          const parafKacabBox = sub.parafKacab
+          const parafKacabBox = isValidImageSource(sub.parafKacab)
             ? '<img src="' +
               escapeHtml(sub.parafKacab) +
-              '" alt="Paraf Kacab" class="mx-auto max-h-14 object-contain" />'
+              '" alt="Paraf Kacab" onerror="this.style.display=\'none\'" class="mx-auto max-h-14 object-contain" />'
             : '<div class="flex h-14 items-center justify-center text-[10px] italic text-slate-400">(Belum ada paraf)</div>';
 
           return (
@@ -4987,7 +5108,7 @@
             watermarkHtml +
             '<div class="relative z-10">' +
             '  <div class="flex items-start justify-between gap-3 border-b-2 border-dashed border-slate-400 pb-3">' +
-            '    <img src="/assets/aistudio/logo_internal_32667169.png" alt="Logo Language Center" class="h-8 w-auto object-contain shrink-0" />' +
+            '    <img src="/assets/aistudio/logo_internal_32667169.png" alt="Logo Language Center" onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)" class="h-8 w-auto object-contain shrink-0" />' +
             '    <div class="text-right">' +
             '      <h2 class="text-xs font-extrabold tracking-wider text-slate-900 uppercase">NOTA MANUAL CABANG</h2>' +
             '      <div class="mt-0.5 text-[11px] font-bold text-blue-800">Cabang ' +
@@ -5187,13 +5308,16 @@
               '<iframe src="' +
               escapeHtml(base64Data) +
               '" class="h-[72vh] w-full rounded-lg border border-slate-200 bg-white" title="Bukti PDF"></iframe>';
-          } else {
+          } else if (isValidImageSource(base64Data)) {
             body.innerHTML =
               '<img src="' +
               escapeHtml(base64Data) +
               '" alt="' +
               escapeHtml(itemName) +
-              '" class="mx-auto max-h-[72vh] rounded-lg object-contain" />';
+              '" onerror="this.style.display=\'none\'" class="mx-auto max-h-[72vh] rounded-lg object-contain" />';
+          } else {
+            body.innerHTML =
+              '<p class="py-8 text-xs text-slate-500 dark:text-slate-400">Pratinjau gambar bukti tidak tersedia.</p>';
           }
           modal.classList.remove("hidden");
           modal.classList.add("flex");
@@ -5802,25 +5926,10 @@
               return;
             }
 
-            const syncRes = await postToAppsScript({
-              action: "submit_nota",
-              sheetName: cabang,
-              data: newRecord,
-            });
-
-            if (syncRes.ok && syncRes.mode === "online") {
-              const updatedList = markSubmissionSyncedInList(
-                getSubmissions(),
-                newRecord.id,
-                new Date().toISOString()
-              );
-              saveSubmissions(updatedList);
-            }
-
             submitBtn.disabled = false;
             submitBtn.textContent = "Kirim Pengajuan Nota";
 
-            // Show confirmation card
+            // Tampilkan konfirmasi seketika tanpa menunggu jaringan (zero-delay submit)
             document.getElementById("nota-submission-form").classList.add("hidden");
             document.getElementById("confirm-ticket-number").textContent = newRecord.ticketNumber;
             document.getElementById("confirm-meta-summary").innerHTML =
@@ -5833,10 +5942,39 @@
               "</strong></span><span>&middot;</span><span>Grand Total: <strong class='font-mono'>" +
               escapeHtml(formatRupiah(newRecord.grandTotal)) +
               "</strong></span>";
-            document.getElementById("confirm-sync-note").textContent =
-              syncRes.mode === "online"
-                ? "Data telah dibackup ke Google Sheets cabang " + newRecord.cabang + "."
-                : "Data tersimpan di penyimpanan lokal browser (siap disinkronkan saat URL Apps Script diisi).";
+
+            const syncNoteEl = document.getElementById("confirm-sync-note");
+            const isOnlineConfigured = isAppsScriptConfigured();
+            syncNoteEl.textContent = isOnlineConfigured
+              ? "Menyinkronkan data ke Google Sheets cabang " + newRecord.cabang + "..."
+              : "Data tersimpan di penyimpanan lokal browser (siap disinkronkan saat URL Apps Script diisi).";
+
+            if (isOnlineConfigured) {
+              const targetTicket = newRecord.ticketNumber;
+              void postToAppsScript(buildSubmitNotaPayload(newRecord)).then((syncRes) => {
+                if (syncRes.ok && syncRes.mode === "online") {
+                  const updatedList = markSubmissionSyncedInList(
+                    getSubmissions(),
+                    newRecord.id,
+                    new Date().toISOString()
+                  );
+                  saveSubmissions(updatedList);
+                  const currentConfirmTicket =
+                    document.getElementById("confirm-ticket-number").textContent.trim();
+                  if (currentConfirmTicket === targetTicket) {
+                    syncNoteEl.textContent =
+                      "Data telah dibackup ke Google Sheets cabang " + newRecord.cabang + ".";
+                  }
+                } else {
+                  const currentConfirmTicket =
+                    document.getElementById("confirm-ticket-number").textContent.trim();
+                  if (currentConfirmTicket === targetTicket) {
+                    syncNoteEl.textContent =
+                      "Data tersimpan lokal (sinkronisasi ulang ke Google Sheets berjalan otomatis).";
+                  }
+                }
+              });
+            }
 
             // Pesan otomatis WhatsApp ke 6285117497240 (hanya nama pengaju, nomor tiket, dan cabang)
             const waText = buildWhatsAppMessage(
@@ -5985,12 +6123,14 @@
             syncNoteEl.textContent = "Mengirim paraf ke Google Sheets...";
           }
 
+          const safeParafSub = buildSheetsSafeSubmission(targetSub, 45000);
           const syncRes = await postToAppsScript({
             action: "upload_paraf",
             sheetName: targetSub.cabang,
+            cabang: targetSub.cabang,
             ticketNumber: targetSub.ticketNumber,
-            parafPengaju: targetSub.parafPengaju,
-            parafKacab: targetSub.parafKacab,
+            parafPengaju: safeParafSub.parafPengaju,
+            parafKacab: safeParafSub.parafKacab,
           });
 
           if (syncRes.ok && syncRes.mode === "online") {
@@ -6430,7 +6570,7 @@
             '<article class="printable-report-sheet bg-white text-slate-900">' +
             '  <div class="flex items-start justify-between gap-4 border-b-2 border-slate-800 pb-4">' +
             '    <div class="flex items-center gap-3">' +
-            '      <img src="/assets/aistudio/logo_internal_32667169.png" alt="Logo Language Center" class="h-10 w-auto object-contain" />' +
+            '      <img src="/assets/aistudio/logo_internal_32667169.png" alt="Logo Language Center" onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)" class="h-10 w-auto object-contain" />' +
             "      <div>" +
             '        <h1 class="text-base font-extrabold uppercase tracking-wide text-slate-900">Laporan Bulanan Nota Manual Cabang</h1>' +
             '        <p class="text-xs text-slate-600">Periode: <strong>' +
@@ -7009,6 +7149,7 @@
               const syncRes = await postToAppsScript({
                 action: "approve_nota",
                 sheetName: approvedSub.cabang,
+                cabang: approvedSub.cabang,
                 ticketNumber: approvedSub.ticketNumber,
                 status: "Disetujui",
                 approvedAtIso: approvedSub.approvedAtIso,
