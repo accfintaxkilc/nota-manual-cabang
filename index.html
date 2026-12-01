@@ -41,15 +41,12 @@
         var step = parseInt(img.getAttribute("data-logo-fallback-step") || "0", 10);
         if (step === 0) {
           img.setAttribute("data-logo-fallback-step", "1");
-          img.src = "./assets/aistudio/logo_internal_32667169.png";
+          img.src = "./assets/aistudio/logo_internal_32667169.png?v=4";
         } else if (step === 1) {
           img.setAttribute("data-logo-fallback-step", "2");
           img.onerror = null;
           img.src =
-            "data:image/svg+xml;utf8," +
-            encodeURIComponent(
-              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180"><circle cx="72" cy="72" r="68" fill="#ed1c24"/><path d="M36 30h18v66h40v18H36z" fill="#ffffff"/><path d="M68 30h46v18H86v18h24v16H86v16h28v16H68z" fill="#ffffff"/><text x="156" y="70" font-family="Arial,sans-serif" font-weight="900" font-size="44" fill="#111111">Language</text><text x="156" y="120" font-family="Arial,sans-serif" font-weight="900" font-size="44" fill="#111111">Center</text><text x="4" y="168" font-family="Arial,sans-serif" font-weight="700" font-size="16" fill="#111111">Best Environment for the Best Result</text></svg>'
-            );
+            "data:image/png;base64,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";
         }
       };
     </script>
@@ -2389,8 +2386,8 @@
 
       @media print {
         @page {
-          size: auto;
-          margin: 8mm;
+          size: A4 portrait;
+          margin: 10mm;
         }
 
         html,
@@ -2417,12 +2414,14 @@
           border: 1px dashed #94a3b8 !important;
           border-radius: 0 !important;
           margin: 0 auto !important;
-          padding: 14px 16px !important;
+          padding: 3.5mm !important;
           background: #ffffff !important;
           color: #0f172a !important;
-          width: 88mm !important;
-          max-width: 88mm !important;
+          width: 76mm !important;
+          max-width: 76mm !important;
+          box-sizing: border-box !important;
           page-break-inside: avoid;
+          break-inside: avoid;
         }
 
         .printable-report-sheet {
@@ -2445,6 +2444,7 @@
         }
       }
     </style>
+    <style id="dynamic-print-page-style"></style>
   </head>
   <body
     class="min-h-screen bg-[#F4F8FD] text-slate-900 dark:bg-[#0B1220] dark:text-slate-100 transition-colors duration-200"
@@ -2461,13 +2461,13 @@
           <!-- Zone 1: Brand Wordmark & Logo (Tampil di Public & Admin) -->
           <div class="flex items-center gap-3 shrink-0">
             <span
-              class="inline-flex items-center justify-center rounded-lg bg-white px-2 py-1 border border-sky-100 shadow-xs shrink-0"
+              class="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1 border border-sky-100 shadow-xs shrink-0"
             >
               <img
-                src="/assets/aistudio/logo_internal_32667169.png"
+                src="/assets/aistudio/logo_internal_32667169.png?v=4"
                 alt="Logo Language Center"
                 onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)"
-                class="h-7 sm:h-8 w-auto object-contain"
+                class="h-8 w-auto object-contain"
               />
             </span>
             <span
@@ -3495,16 +3495,28 @@
               <div
                 class="flex flex-col gap-3 border-b border-sky-100 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800"
               >
-                <div>
-                  <h2
-                    id="monthly-report-heading"
-                    class="text-base font-bold text-slate-900 dark:text-slate-100"
+                <div class="flex items-center gap-3">
+                  <span
+                    class="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1 border border-sky-100 shadow-xs shrink-0"
                   >
-                    Laporan Bulanan Nota Manual
-                  </h2>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Rekapitulasi jumlah pengajuan, status verifikasi, dan total nominal per cabang berdasarkan bulan tanggal nota.
-                  </p>
+                    <img
+                      src="/assets/aistudio/logo_internal_32667169.png?v=4"
+                      alt="Logo Language Center"
+                      onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)"
+                      class="h-8 w-auto object-contain"
+                    />
+                  </span>
+                  <div>
+                    <h2
+                      id="monthly-report-heading"
+                      class="text-base font-bold text-slate-900 dark:text-slate-100"
+                    >
+                      Laporan Bulanan Nota Manual
+                    </h2>
+                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Rekapitulasi jumlah pengajuan, status verifikasi, dan total nominal per cabang berdasarkan bulan tanggal nota.
+                    </p>
+                  </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                   <button
@@ -3841,7 +3853,7 @@
               Pratinjau Cetak Nota Manual
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              Pastikan tata letak, paraf, dan watermark telah sesuai sebelum dicetak ke kertas/PDF.
+              Ukuran kertas cetak/PDF otomatis disesuaikan dengan ukuran struk asli (80mm).
             </p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -5110,9 +5122,9 @@
             '<article class="printable-sheet relative mx-auto w-full max-w-[390px] overflow-hidden rounded-xl border border-dashed border-slate-400 bg-white p-5 text-slate-900 shadow-sm">' +
             watermarkHtml +
             '<div class="relative z-10">' +
-            '  <div class="flex items-start justify-between gap-3 border-b-2 border-dashed border-slate-400 pb-3">' +
-            '    <img src="/assets/aistudio/logo_internal_32667169.png" alt="Logo Language Center" onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)" class="h-8 w-auto object-contain shrink-0" />' +
-            '    <div class="text-right">' +
+            '  <div class="flex items-start justify-between gap-2 border-b-2 border-dashed border-slate-400 pb-3">' +
+            '    <img src="/assets/aistudio/logo_internal_32667169.png?v=4" alt="Logo Language Center" onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)" class="h-8 w-auto object-contain shrink-0" />' +
+            '    <div class="text-right min-w-0">' +
             '      <h2 class="text-xs font-extrabold tracking-wider text-slate-900 uppercase">NOTA MANUAL CABANG</h2>' +
             '      <div class="mt-0.5 text-[11px] font-bold text-blue-800">Cabang ' +
             escapeHtml(sub.cabang) +
@@ -5261,6 +5273,74 @@
           }
         }
 
+        function computeReceiptPageDimensionsMm(contentHeightPx, options) {
+          const opts = options || {};
+          const pageWidthMm = opts.pageWidthMm || 80;
+          const marginMm = opts.marginMm !== undefined ? opts.marginMm : 2;
+          const extraBufferMm = opts.extraBufferMm !== undefined ? opts.extraBufferMm : 6;
+          const minHeightMm = opts.minHeightMm || 110;
+          const safeHeightPx =
+            Number.isFinite(contentHeightPx) && contentHeightPx > 0 ? contentHeightPx : 420;
+          const contentHeightMm = (safeHeightPx * 25.4) / 96;
+          const pageHeightMm = Math.max(
+            minHeightMm,
+            Math.ceil(contentHeightMm + marginMm * 2 + extraBufferMm)
+          );
+          return {
+            pageWidthMm: pageWidthMm,
+            contentWidthMm: Math.max(40, pageWidthMm - marginMm * 2),
+            marginMm: marginMm,
+            pageHeightMm: pageHeightMm,
+          };
+        }
+
+        function updatePrintPageSize(mode) {
+          const styleEl = document.getElementById("dynamic-print-page-style");
+          if (!styleEl) return;
+          if (mode === "report") {
+            styleEl.textContent = "@media print { @page { size: A4 portrait; margin: 10mm; } }";
+            return;
+          }
+          const stage = document.getElementById("print-stage");
+          let measuredHeightPx = 520;
+          if (stage) {
+            const sheet = stage.querySelector(".printable-sheet");
+            if (sheet) {
+              const prevStageCss = stage.getAttribute("style") || "";
+              const prevSheetCss = sheet.getAttribute("style") || "";
+              stage.style.cssText =
+                "display:block;position:fixed;left:-9999px;top:0;width:80mm;visibility:hidden;pointer-events:none;";
+              sheet.style.cssText =
+                "width:76mm;max-width:76mm;padding:3.5mm;margin:0;box-sizing:border-box;";
+              measuredHeightPx = Math.ceil(sheet.getBoundingClientRect().height || 520);
+              if (prevSheetCss) {
+                sheet.setAttribute("style", prevSheetCss);
+              } else {
+                sheet.removeAttribute("style");
+              }
+              if (prevStageCss) {
+                stage.setAttribute("style", prevStageCss);
+              } else {
+                stage.removeAttribute("style");
+              }
+            }
+          }
+          const dims = computeReceiptPageDimensionsMm(measuredHeightPx, {
+            pageWidthMm: 80,
+            marginMm: 2,
+            extraBufferMm: 6,
+            minHeightMm: 110,
+          });
+          styleEl.textContent =
+            "@media print { @page { size: " +
+            dims.pageWidthMm +
+            "mm " +
+            dims.pageHeightMm +
+            "mm; margin: " +
+            dims.marginMm +
+            "mm; } }";
+        }
+
         function renderPrintPreviewContent() {
           if (!lastPrintedSubmission) return;
           const body = document.getElementById("print-preview-modal-body");
@@ -5279,6 +5359,7 @@
           lastPrintedSubmission = sub;
           const stage = document.getElementById("print-stage");
           stage.innerHTML = buildPrintableNotaHtml(sub, options);
+          updatePrintPageSize("receipt");
           window.print();
         }
 
@@ -5288,6 +5369,11 @@
           previewShowWatermark = true;
           const modal = document.getElementById("print-preview-modal");
           renderPrintPreviewContent();
+          const stage = document.getElementById("print-stage");
+          if (stage) {
+            stage.innerHTML = buildPrintableNotaHtml(sub, { includeWatermark: previewShowWatermark });
+            updatePrintPageSize("receipt");
+          }
           modal.classList.remove("hidden");
           modal.classList.add("flex");
         }
@@ -6573,7 +6659,7 @@
             '<article class="printable-report-sheet bg-white text-slate-900">' +
             '  <div class="flex items-start justify-between gap-4 border-b-2 border-slate-800 pb-4">' +
             '    <div class="flex items-center gap-3">' +
-            '      <img src="/assets/aistudio/logo_internal_32667169.png" alt="Logo Language Center" onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)" class="h-10 w-auto object-contain" />' +
+            '      <img src="/assets/aistudio/logo_internal_32667169.png?v=4" alt="Logo Language Center" onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)" class="h-10 w-auto object-contain shrink-0" />' +
             "      <div>" +
             '        <h1 class="text-base font-extrabold uppercase tracking-wide text-slate-900">Laporan Bulanan Nota Manual Cabang</h1>' +
             '        <p class="text-xs text-slate-600">Periode: <strong>' +
@@ -6640,6 +6726,7 @@
           const summary = getActiveMonthlyReportSummary();
           const stage = document.getElementById("print-stage");
           stage.innerHTML = buildPrintableMonthlyReportHtml(summary);
+          updatePrintPageSize("report");
           window.print();
         }
 
