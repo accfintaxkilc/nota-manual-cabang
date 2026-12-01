@@ -18,6 +18,7 @@
     <link
       rel="icon"
       type="image/png"
+      sizes="any"
       href="/assets/aistudio/logo_notman-removebg-preview_018c3618.png"
     />
     <link
@@ -35,17 +36,14 @@
         var step = parseInt(img.getAttribute("data-logo-fallback-step") || "0", 10);
         if (step === 0) {
           img.setAttribute("data-logo-fallback-step", "1");
-          img.src = "/assets/aistudio/logo_notman-removebg-preview_018c3618.png";
+          img.src = "./assets/aistudio/logo_internal_32667169.png";
         } else if (step === 1) {
           img.setAttribute("data-logo-fallback-step", "2");
-          img.src = "./assets/aistudio/logo_notman-removebg-preview_018c3618.png";
-        } else if (step === 2) {
-          img.setAttribute("data-logo-fallback-step", "3");
           img.onerror = null;
           img.src =
             "data:image/svg+xml;utf8," +
             encodeURIComponent(
-              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0284c7"/><rect x="19" y="16" width="26" height="32" rx="3" fill="#ffffff"/><path d="M24 26h16M24 33h16M24 40h10" stroke="#0284c7" stroke-width="3" stroke-linecap="round"/></svg>'
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180"><circle cx="72" cy="72" r="68" fill="#ed1c24"/><path d="M36 30h18v66h40v18H36z" fill="#ffffff"/><path d="M68 30h46v18H86v18h24v16H86v16h28v16H68z" fill="#ffffff"/><text x="156" y="70" font-family="Arial,sans-serif" font-weight="900" font-size="44" fill="#111111">Language</text><text x="156" y="120" font-family="Arial,sans-serif" font-weight="900" font-size="44" fill="#111111">Center</text><text x="4" y="168" font-family="Arial,sans-serif" font-weight="700" font-size="16" fill="#111111">Best Environment for the Best Result</text></svg>'
             );
         }
       };
