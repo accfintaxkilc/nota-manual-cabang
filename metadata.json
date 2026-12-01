@@ -1,0 +1,6 @@
+{
+  "name": "Pengajuan Nota Manual Cabang",
+  "description": "Aplikasi pengajuan, pemeriksaan status, verifikasi admin, dan cetak nota manual cabang dengan kuota per cabang dan watermark verifikasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

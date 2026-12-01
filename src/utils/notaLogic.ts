@@ -1,0 +1,756 @@
+export const BRANCHES = [
+  'Bogor',
+  'Yogya',
+  'Lampung',
+  'Medan',
+  'Makassar',
+  'Bekasi',
+  'Semarang',
+  'Surabaya',
+  'Solo',
+] as const;
+
+export type BranchName = (typeof BRANCHES)[number];
+
+export const BRANCH_CODES: Record<BranchName, string> = {
+  Bogor: 'BGR',
+  Yogya: 'YGY',
+  Lampung: 'LPG',
+  Medan: 'MDN',
+  Makassar: 'MKS',
+  Bekasi: 'BKS',
+  Semarang: 'SMG',
+  Surabaya: 'SBY',
+  Solo: 'SLO',
+};
+
+export const MONTH_ABBR_ID = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MEI',
+  'JUN',
+  'JUL',
+  'AGU',
+  'SEP',
+  'OKT',
+  'NOV',
+  'DES',
+] as const;
+
+export const MAX_BRANCH_QUOTA = 10;
+export const WHATSAPP_TARGET_NUMBER = '6285117497240';
+
+export interface NotaItem {
+  id: string;
+  namaItem: string;
+  qty: number;
+  hargaSatuan: number;
+  total: number;
+  buktiNama?: string;
+  buktiType?: string;
+  buktiBase64?: string;
+}
+
+export interface NotaSubmission {
+  id: string;
+  cabang: BranchName;
+  quotaCycle: number;
+  branchSeq: number;
+  ticketNumber: string;
+  nomorNotaManual: string;
+  tanggalNota: string;
+  namaPengaju: string;
+  namaKacab: string;
+  namaVendor: string;
+  alamatVendor: string;
+  noPonselVendor: string;
+  metodePembayaran: 'Tunai' | 'Transfer' | 'QRIS';
+  items: NotaItem[];
+  grandTotal: number;
+  status: 'Perlu Diperiksa' | 'Disetujui';
+  createdAtIso: string;
+  approvedAtIso: string | null;
+  approvedAtText: string | null;
+  approvedSeq: number | null;
+  parafPengaju: string | null;
+  parafKacab: string | null;
+  syncStatus?: 'synced' | 'local_only' | 'seed';
+  approvalSyncPending?: boolean;
+  parafSyncPending?: boolean;
+  lastSyncedAtIso?: string | null;
+}
+
+export function pad3(num: number): string {
+  return String(Math.max(0, Math.floor(num))).padStart(3, '0');
+}
+
+export function pad2(num: number): string {
+  return String(Math.max(0, Math.floor(num))).padStart(2, '0');
+}
+
+export function formatThousands(value: number | string): string {
+  const digits = String(value).replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function parseRupiahDigits(value: string | number): number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  }
+  const digits = String(value).replace(/\D/g, '');
+  return digits ? parseInt(digits, 10) : 0;
+}
+
+export function formatRupiah(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return 'Rp ' + safe.toLocaleString('id-ID');
+}
+
+export function formatNumericId(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return safe.toLocaleString('id-ID');
+}
+
+export function formatYYMMDD(date: Date): string {
+  const yy = String(date.getFullYear()).slice(-2);
+  const mm = pad2(date.getMonth() + 1);
+  const dd = pad2(date.getDate());
+  return `${yy}${mm}${dd}`;
+}
+
+export function generateTicketNumber(
+  cabang: BranchName,
+  date: Date,
+  existingBranchSubmissions: Pick<NotaSubmission, 'branchSeq'>[]
+): { ticketNumber: string; branchSeq: number } {
+  const code = BRANCH_CODES[cabang];
+  const maxSeq = existingBranchSubmissions.reduce(
+    (max, item) => (item.branchSeq > max ? item.branchSeq : max),
+    0
+  );
+  const nextSeq = maxSeq + 1;
+  return {
+    ticketNumber: `${code}-${formatYYMMDD(date)}-${pad3(nextSeq)}`,
+    branchSeq: nextSeq,
+  };
+}
+
+export function generateManualNotaNumber(
+  cabang: BranchName,
+  approvalDate: Date,
+  existingApprovedBranchSubmissions: Pick<NotaSubmission, 'approvedSeq'>[]
+): { nomorNotaManual: string; approvedSeq: number } {
+  const branchUpper = cabang.toUpperCase();
+  const year = approvalDate.getFullYear();
+  const monthAbbr = MONTH_ABBR_ID[approvalDate.getMonth()];
+  const maxSeq = existingApprovedBranchSubmissions.reduce(
+    (max, item) => ((item.approvedSeq ?? 0) > max ? (item.approvedSeq ?? 0) : max),
+    0
+  );
+  const nextSeq = maxSeq + 1;
+  return {
+    nomorNotaManual: `KILC/${branchUpper}/NotMan/${year}/${monthAbbr}/${pad3(nextSeq)}`,
+    approvedSeq: nextSeq,
+  };
+}
+
+export function formatApprovalTimestampWIB(date: Date): string {
+  const dd = pad2(date.getDate());
+  const mm = pad2(date.getMonth() + 1);
+  const yyyy = date.getFullYear();
+  const hh = pad2(date.getHours());
+  const min = pad2(date.getMinutes());
+  const ss = pad2(date.getSeconds());
+  return `${dd}/${mm}/${yyyy}, ${hh}:${min}:${ss} WIB`;
+}
+
+export function buildWhatsAppMessage(params: {
+  namaPengaju: string;
+  ticketNumber: string;
+  cabang: string;
+}): string {
+  return [
+    'Halo Admin Finance, berikut pengajuan Nota Manual Cabang baru:',
+    `- Nama Pengaju: ${params.namaPengaju}`,
+    `- Nomor Tiket: ${params.ticketNumber}`,
+    `- Cabang: ${params.cabang}`,
+  ].join('\n');
+}
+
+export function buildWhatsAppNotificationUrl(params: {
+  namaPengaju: string;
+  ticketNumber: string;
+  cabang: string;
+}): string {
+  const text = buildWhatsAppMessage(params);
+  return `https://wa.me/${WHATSAPP_TARGET_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+
+export function getActiveQuotaCount(
+  submissions: Pick<NotaSubmission, 'cabang' | 'quotaCycle'>[],
+  cabang: BranchName,
+  currentCycle: number
+): number {
+  return submissions.filter(
+    (s) => s.cabang === cabang && s.quotaCycle === currentCycle
+  ).length;
+}
+
+export function isBranchQuotaLocked(activeCount: number): boolean {
+  return activeCount >= MAX_BRANCH_QUOTA;
+}
+
+export type BranchLockReason = 'none' | 'manual' | 'quota';
+
+export interface BranchLockState {
+  isLocked: boolean;
+  reason: BranchLockReason;
+}
+
+export function getBranchLockState(
+  activeCount: number,
+  isManuallyLocked: boolean
+): BranchLockState {
+  if (isManuallyLocked) {
+    return { isLocked: true, reason: 'manual' };
+  }
+  if (activeCount >= MAX_BRANCH_QUOTA) {
+    return { isLocked: true, reason: 'quota' };
+  }
+  return { isLocked: false, reason: 'none' };
+}
+
+export function applyBranchLockToggle(
+  currentCycle: number,
+  activeCount: number,
+  isManuallyLocked: boolean
+): { nextCycle: number; nextManualLocked: boolean } {
+  const safeCycle = Number.isInteger(currentCycle) && currentCycle >= 1 ? currentCycle : 1;
+  const { isLocked } = getBranchLockState(activeCount, isManuallyLocked);
+  if (!isLocked) {
+    return { nextCycle: safeCycle, nextManualLocked: true };
+  }
+  if (activeCount >= MAX_BRANCH_QUOTA) {
+    return { nextCycle: safeCycle + 1, nextManualLocked: false };
+  }
+  return { nextCycle: safeCycle, nextManualLocked: false };
+}
+
+export function applyBranchQuotaReset(currentCycle: number): {
+  nextCycle: number;
+  nextManualLocked: boolean;
+} {
+  const safeCycle = Number.isInteger(currentCycle) && currentCycle >= 1 ? currentCycle : 1;
+  return { nextCycle: safeCycle + 1, nextManualLocked: false };
+}
+
+export function isAppsScriptUrlConfigured(url: string | null | undefined): boolean {
+  const trimmed = String(url || '').trim();
+  if (!trimmed || trimmed === 'TEMPEL_URL_EXEC_ANDA_DISINI') return false;
+  return /^https?:\/\//i.test(trimmed);
+}
+
+export function isSubmissionLocalOnly(
+  sub: Pick<NotaSubmission, 'id' | 'syncStatus'>
+): boolean {
+  if (sub.syncStatus === 'seed' || String(sub.id || '').startsWith('seed-')) {
+    return false;
+  }
+  return sub.syncStatus !== 'synced';
+}
+
+export type PendingSyncTask<T> = {
+  submission: T;
+  syncType: 'submit_nota' | 'approve_nota' | 'upload_paraf';
+};
+
+export function getPendingSyncSubmissions<
+  T extends Pick<NotaSubmission, 'id' | 'syncStatus' | 'status' | 'approvalSyncPending' | 'parafSyncPending'>
+>(submissions: T[]): PendingSyncTask<T>[] {
+  const queue: PendingSyncTask<T>[] = [];
+  for (const sub of submissions) {
+    if (isSubmissionLocalOnly(sub)) {
+      queue.push({ submission: sub, syncType: 'submit_nota' });
+    } else if (sub.status === 'Disetujui' && sub.approvalSyncPending === true) {
+      queue.push({ submission: sub, syncType: 'approve_nota' });
+    } else if (sub.parafSyncPending === true) {
+      queue.push({ submission: sub, syncType: 'upload_paraf' });
+    }
+  }
+  return queue;
+}
+
+export function markSubmissionSyncedInList<T extends NotaSubmission>(
+  submissions: T[],
+  targetId: string,
+  syncedAtIso: string
+): T[] {
+  return submissions.map((sub) => {
+    if (sub.id !== targetId) return sub;
+    return {
+      ...sub,
+      syncStatus: 'synced',
+      approvalSyncPending: false,
+      parafSyncPending: false,
+      lastSyncedAtIso: syncedAtIso,
+    };
+  });
+}
+
+export function extractRemoteRows(payload: unknown): Record<string, unknown>[] {
+  if (!payload) return [];
+  if (Array.isArray(payload)) {
+    return payload.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'));
+  }
+  if (typeof payload === 'object') {
+    const obj = payload as Record<string, unknown>;
+    if (Array.isArray(obj.data)) {
+      return obj.data.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'));
+    }
+    if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+      return [obj.data as Record<string, unknown>];
+    }
+    if (obj.ticket && typeof obj.ticket === 'object' && !Array.isArray(obj.ticket)) {
+      return [obj.ticket as Record<string, unknown>];
+    }
+    if (typeof obj.ticketNumber === 'string' && obj.ticketNumber.trim() !== '') {
+      return [obj];
+    }
+  }
+  return [];
+}
+
+export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSubmission | null {
+  const ticketNumber = String(raw.ticketNumber || raw.ticket_number || '').trim();
+  const cabangRaw = String(raw.cabang || raw.sheetName || '').trim();
+  const matchedBranch = BRANCHES.find((b) => b.toLowerCase() === cabangRaw.toLowerCase());
+  if (!ticketNumber || !matchedBranch) return null;
+
+  let parsedItems: NotaItem[] = [];
+  if (Array.isArray(raw.items)) {
+    parsedItems = raw.items as NotaItem[];
+  } else if (typeof raw.items === 'string' && raw.items.trim().startsWith('[')) {
+    try {
+      const candidate = JSON.parse(raw.items);
+      if (Array.isArray(candidate)) parsedItems = candidate as NotaItem[];
+    } catch {
+      parsedItems = [];
+    }
+  }
+
+  const normalizedItems: NotaItem[] = parsedItems.map((it, idx) => {
+    const qty = Number(it?.qty) || 0;
+    const hargaSatuan = Number(it?.hargaSatuan) || 0;
+    const total = Number(it?.total) || qty * hargaSatuan;
+    return {
+      id: String(it?.id || `remote-item-${idx + 1}`),
+      namaItem: String(it?.namaItem || ''),
+      qty,
+      hargaSatuan,
+      total,
+      buktiNama: it?.buktiNama ? String(it.buktiNama) : '',
+      buktiType: it?.buktiType ? String(it.buktiType) : '',
+      buktiBase64: it?.buktiBase64 ? String(it.buktiBase64) : '',
+    };
+  });
+
+  const computedTotal = normalizedItems.reduce((sum, it) => sum + (Number(it.total) || 0), 0);
+  const grandTotal = Number(raw.grandTotal) || computedTotal;
+  const status = String(raw.status || '').trim() === 'Disetujui' ? 'Disetujui' : 'Perlu Diperiksa';
+  const metodeRaw = String(raw.metodePembayaran || 'Tunai').trim();
+  const metodePembayaran: NotaSubmission['metodePembayaran'] =
+    metodeRaw === 'Transfer' || metodeRaw === 'QRIS' ? metodeRaw : 'Tunai';
+
+  return {
+    id: String(raw.id || `remote-${ticketNumber}`),
+    cabang: matchedBranch,
+    quotaCycle: Math.max(1, parseInt(String(raw.quotaCycle ?? 1), 10) || 1),
+    branchSeq: Math.max(1, parseInt(String(raw.branchSeq ?? 1), 10) || 1),
+    ticketNumber,
+    nomorNotaManual: String(raw.nomorNotaManual || 'MENUNGGU PERSETUJUAN ADMIN'),
+    tanggalNota: String(raw.tanggalNota || '').slice(0, 10),
+    namaPengaju: String(raw.namaPengaju || ''),
+    namaKacab: String(raw.namaKacab || ''),
+    namaVendor: String(raw.namaVendor || ''),
+    alamatVendor: String(raw.alamatVendor || ''),
+    noPonselVendor: String(raw.noPonselVendor || ''),
+    metodePembayaran,
+    items: normalizedItems,
+    grandTotal,
+    status,
+    createdAtIso: String(raw.createdAtIso || new Date().toISOString()),
+    approvedAtIso: raw.approvedAtIso ? String(raw.approvedAtIso) : null,
+    approvedAtText: raw.approvedAtText ? String(raw.approvedAtText) : null,
+    approvedSeq:
+      raw.approvedSeq !== null && raw.approvedSeq !== undefined && raw.approvedSeq !== ''
+        ? Number(raw.approvedSeq) || null
+        : null,
+    parafPengaju: raw.parafPengaju ? String(raw.parafPengaju) : null,
+    parafKacab: raw.parafKacab ? String(raw.parafKacab) : null,
+    syncStatus: 'synced',
+    approvalSyncPending: false,
+    parafSyncPending: false,
+    lastSyncedAtIso: raw.lastSyncedAtIso ? String(raw.lastSyncedAtIso) : null,
+  };
+}
+
+export function mergeRemoteAndLocalSubmissions(
+  localList: NotaSubmission[],
+  remoteRows: Record<string, unknown>[],
+  deletedTickets: string[] = []
+): NotaSubmission[] {
+  const deletedSet = new Set(deletedTickets.map((t) => String(t || '').trim().toUpperCase()));
+  const byTicket = new Map<string, NotaSubmission>();
+  const order: string[] = [];
+
+  for (const local of localList) {
+    if (!local || !local.ticketNumber) continue;
+    const key = local.ticketNumber.trim().toUpperCase();
+    byTicket.set(key, local);
+    order.push(key);
+  }
+
+  for (const row of remoteRows) {
+    const remote = normalizeRemoteSubmission(row);
+    if (!remote) continue;
+    const key = remote.ticketNumber.trim().toUpperCase();
+    if (deletedSet.has(key)) continue;
+
+    const existing = byTicket.get(key);
+    if (!existing) {
+      byTicket.set(key, remote);
+      order.unshift(key);
+    } else {
+      const keepLocalPending =
+        existing.syncStatus === 'local_only' ||
+        existing.approvalSyncPending === true ||
+        existing.parafSyncPending === true;
+
+      byTicket.set(key, {
+        ...remote,
+        id: existing.id || remote.id,
+        items: remote.items.length > 0 ? remote.items : existing.items,
+        parafPengaju: existing.parafSyncPending
+          ? existing.parafPengaju
+          : remote.parafPengaju || existing.parafPengaju,
+        parafKacab: existing.parafSyncPending
+          ? existing.parafKacab
+          : remote.parafKacab || existing.parafKacab,
+        status: existing.approvalSyncPending ? existing.status : remote.status,
+        approvedAtIso: existing.approvalSyncPending ? existing.approvedAtIso : remote.approvedAtIso,
+        approvedAtText: existing.approvalSyncPending ? existing.approvedAtText : remote.approvedAtText,
+        nomorNotaManual: existing.approvalSyncPending
+          ? existing.nomorNotaManual
+          : remote.nomorNotaManual,
+        approvedSeq: existing.approvalSyncPending ? existing.approvedSeq : remote.approvedSeq,
+        syncStatus: keepLocalPending && existing.syncStatus === 'local_only' ? 'local_only' : 'synced',
+        approvalSyncPending: Boolean(existing.approvalSyncPending),
+        parafSyncPending: Boolean(existing.parafSyncPending),
+      });
+    }
+  }
+
+  return order
+    .map((k) => byTicket.get(k))
+    .filter((x): x is NotaSubmission => Boolean(x));
+}
+
+export function escapeCsvCell(value: string | number | null | undefined): string {
+  const str = value === null || value === undefined ? '' : String(value);
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function isAllowedImageFile(mimeType: string, fileName?: string): boolean {
+  const normalizedMime = String(mimeType || '').trim().toLowerCase();
+  if (normalizedMime.startsWith('image/')) return true;
+  if (!normalizedMime && fileName) {
+    return /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(fileName.trim());
+  }
+  return false;
+}
+
+export function removeSubmissionById<T extends { id: string }>(
+  submissions: T[],
+  targetId: string
+): T[] {
+  return submissions.filter((s) => s.id !== targetId);
+}
+
+export const MIN_PREVIEW_ZOOM = 0.7;
+export const MAX_PREVIEW_ZOOM = 1.6;
+export const PREVIEW_ZOOM_STEP = 0.15;
+
+export function clampPreviewZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  const clamped = Math.min(MAX_PREVIEW_ZOOM, Math.max(MIN_PREVIEW_ZOOM, zoom));
+  return Math.round(clamped * 100) / 100;
+}
+
+export function stepPreviewZoom(currentZoom: number, delta: number): number {
+  return clampPreviewZoom(currentZoom + delta);
+}
+
+export function buildCsvContent(submissions: NotaSubmission[]): string {
+  const headers = [
+    'Nomor Tiket',
+    'Nomor Nota Manual',
+    'Cabang',
+    'Tanggal Nota',
+    'Nama Pengaju',
+    'Nama Kacab',
+    'Status',
+    'Waktu Persetujuan',
+    'Nama Vendor',
+    'Alamat Vendor',
+    'No Ponsel Vendor',
+    'Metode Pembayaran',
+    'Rincian Item',
+    'Grand Total',
+  ];
+  const rows = submissions.map((s) => {
+    const itemSummary = s.items
+      .map((it) => `${it.namaItem} (${it.qty} x ${formatRupiah(it.hargaSatuan)} = ${formatRupiah(it.total)})`)
+      .join('; ');
+    return [
+      s.ticketNumber,
+      s.nomorNotaManual,
+      s.cabang,
+      s.tanggalNota,
+      s.namaPengaju,
+      s.namaKacab,
+      s.status,
+      s.approvedAtText ?? '-',
+      s.namaVendor,
+      s.alamatVendor,
+      s.noPonselVendor,
+      s.metodePembayaran,
+      itemSummary,
+      s.grandTotal,
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+  return '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+}
+
+export const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+] as const;
+
+export interface MonthlyBranchStat {
+  cabang: BranchName;
+  code: string;
+  totalCount: number;
+  pendingCount: number;
+  approvedCount: number;
+  totalNominal: number;
+  approvedNominal: number;
+  pendingNominal: number;
+  sharePercent: number;
+}
+
+export interface MonthlyReportSummary {
+  yearMonth: string;
+  monthLabel: string;
+  branchFilter: 'ALL' | BranchName;
+  totalCount: number;
+  approvedCount: number;
+  pendingCount: number;
+  totalNominal: number;
+  approvedNominal: number;
+  pendingNominal: number;
+  branchBreakdown: MonthlyBranchStat[];
+  records: NotaSubmission[];
+}
+
+export function formatYearMonthLabel(yearMonth: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || '').trim());
+  if (!match) return yearMonth || '-';
+  const monthIdx = parseInt(match[2], 10) - 1;
+  const monthName = MONTH_NAMES_ID[monthIdx] || match[2];
+  return `${monthName} ${match[1]}`;
+}
+
+export function getAvailableReportYears(
+  submissions: Pick<NotaSubmission, 'tanggalNota' | 'createdAtIso'>[],
+  referenceYear: number = new Date().getFullYear()
+): string[] {
+  const yearSet = new Set<string>([String(referenceYear)]);
+  for (const s of submissions) {
+    const raw = (s.tanggalNota || s.createdAtIso || '').slice(0, 4);
+    if (/^\d{4}$/.test(raw)) {
+      yearSet.add(raw);
+    }
+  }
+  return Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+}
+
+export function getMonthlyReportSummary(
+  submissions: NotaSubmission[],
+  yearMonth: string,
+  branchFilter: 'ALL' | BranchName = 'ALL'
+): MonthlyReportSummary {
+  const targetYm = String(yearMonth || '').trim();
+  const matching = submissions
+    .filter((s) => {
+      const ym = (s.tanggalNota || s.createdAtIso || '').slice(0, 7);
+      if (ym !== targetYm) return false;
+      if (branchFilter !== 'ALL' && s.cabang !== branchFilter) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const dateCmp = (b.tanggalNota || '').localeCompare(a.tanggalNota || '');
+      if (dateCmp !== 0) return dateCmp;
+      return (b.createdAtIso || '').localeCompare(a.createdAtIso || '');
+    });
+
+  let totalNominal = 0;
+  let approvedCount = 0;
+  let pendingCount = 0;
+  let approvedNominal = 0;
+  let pendingNominal = 0;
+
+  for (const s of matching) {
+    const amt = Number.isFinite(s.grandTotal) ? s.grandTotal : 0;
+    totalNominal += amt;
+    if (s.status === 'Disetujui') {
+      approvedCount += 1;
+      approvedNominal += amt;
+    } else {
+      pendingCount += 1;
+      pendingNominal += amt;
+    }
+  }
+
+  const targetBranches: readonly BranchName[] =
+    branchFilter === 'ALL' ? BRANCHES : [branchFilter];
+
+  const branchBreakdown: MonthlyBranchStat[] = targetBranches.map((branch) => {
+    const branchRecords = matching.filter((s) => s.cabang === branch);
+    let bTotal = 0;
+    let bApprovedCount = 0;
+    let bPendingCount = 0;
+    let bApprovedNominal = 0;
+    let bPendingNominal = 0;
+
+    for (const s of branchRecords) {
+      const amt = Number.isFinite(s.grandTotal) ? s.grandTotal : 0;
+      bTotal += amt;
+      if (s.status === 'Disetujui') {
+        bApprovedCount += 1;
+        bApprovedNominal += amt;
+      } else {
+        bPendingCount += 1;
+        bPendingNominal += amt;
+      }
+    }
+
+    const sharePercent =
+      totalNominal > 0 ? Math.round((bTotal / totalNominal) * 1000) / 10 : 0;
+
+    return {
+      cabang: branch,
+      code: BRANCH_CODES[branch],
+      totalCount: branchRecords.length,
+      pendingCount: bPendingCount,
+      approvedCount: bApprovedCount,
+      totalNominal: bTotal,
+      approvedNominal: bApprovedNominal,
+      pendingNominal: bPendingNominal,
+      sharePercent,
+    };
+  });
+
+  return {
+    yearMonth: targetYm,
+    monthLabel: formatYearMonthLabel(targetYm),
+    branchFilter,
+    totalCount: matching.length,
+    approvedCount,
+    pendingCount,
+    totalNominal,
+    approvedNominal,
+    pendingNominal,
+    branchBreakdown,
+    records: matching,
+  };
+}
+
+export function buildMonthlyReportCsv(summary: MonthlyReportSummary): string {
+  const titleLines = [
+    ['Laporan Bulanan Nota Manual Cabang', summary.monthLabel],
+    ['Filter Cabang', summary.branchFilter === 'ALL' ? 'Semua Cabang' : summary.branchFilter],
+    ['Total Nota', summary.totalCount],
+    ['Disetujui', summary.approvedCount],
+    ['Perlu Diperiksa', summary.pendingCount],
+    ['Total Nominal', summary.totalNominal],
+    [],
+  ];
+  const headers = [
+    'Cabang',
+    'Kode',
+    'Jumlah Nota',
+    'Perlu Diperiksa',
+    'Disetujui',
+    'Nominal Disetujui',
+    'Nominal Perlu Diperiksa',
+    'Total Nominal',
+    'Porsi (%)',
+  ];
+  const rows = summary.branchBreakdown.map((b) =>
+    [
+      b.cabang,
+      b.code,
+      b.totalCount,
+      b.pendingCount,
+      b.approvedCount,
+      b.approvedNominal,
+      b.pendingNominal,
+      b.totalNominal,
+      `${b.sharePercent.toFixed(1)}%`,
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+  const totalRow = [
+    'TOTAL',
+    '-',
+    summary.totalCount,
+    summary.pendingCount,
+    summary.approvedCount,
+    summary.approvedNominal,
+    summary.pendingNominal,
+    summary.totalNominal,
+    summary.totalNominal > 0 ? '100.0%' : '0.0%',
+  ]
+    .map(escapeCsvCell)
+    .join(',');
+
+  return (
+    '\uFEFF' +
+    [
+      ...titleLines.map((r) => r.map(escapeCsvCell).join(',')),
+      headers.map(escapeCsvCell).join(','),
+      ...rows,
+      totalRow,
+    ].join('\r\n')
+  );
+}
