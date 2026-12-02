@@ -3124,7 +3124,7 @@
               <h1
                 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 text-balance"
               >
-                Periksa Status & Cetak Nota Manual
+                Cek Nota Manual
               </h1>
               <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
                 Masukkan nomor tiket pengajuan untuk melihat status verifikasi dan mencetak struk nota manual.
@@ -3495,28 +3495,16 @@
               <div
                 class="flex flex-col gap-3 border-b border-sky-100 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800"
               >
-                <div class="flex items-center gap-3">
-                  <span
-                    class="inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1 border border-sky-100 shadow-xs shrink-0"
+                <div>
+                  <h2
+                    id="monthly-report-heading"
+                    class="text-base font-bold text-slate-900 dark:text-slate-100"
                   >
-                    <img
-                      src="/assets/aistudio/logo_internal_32667169.png?v=4"
-                      alt="Logo Language Center"
-                      onerror="window.__handleSafeLogoError && window.__handleSafeLogoError(this)"
-                      class="h-8 w-auto object-contain"
-                    />
-                  </span>
-                  <div>
-                    <h2
-                      id="monthly-report-heading"
-                      class="text-base font-bold text-slate-900 dark:text-slate-100"
-                    >
-                      Laporan Bulanan Nota Manual
-                    </h2>
-                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Rekapitulasi jumlah pengajuan, status verifikasi, dan total nominal per cabang berdasarkan bulan tanggal nota.
-                    </p>
-                  </div>
+                    Laporan Bulanan Nota Manual
+                  </h2>
+                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Rekapitulasi jumlah pengajuan, status verifikasi, dan total nominal per cabang berdasarkan bulan tanggal nota.
+                  </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                   <button
@@ -5355,11 +5343,41 @@
           syncPrintPreviewToolbar();
         }
 
-        function triggerPrintForSubmission(sub, options) {
+        async function waitForStageImages(stage) {
+          if (!stage) return;
+          const imgs = Array.from(stage.querySelectorAll("img"));
+          if (imgs.length === 0) return;
+          await Promise.all(
+            imgs.map(
+              (img) =>
+                new Promise((resolve) => {
+                  const done = () => resolve();
+                  if (img.complete && img.naturalWidth > 0) {
+                    if (typeof img.decode === "function") {
+                      img.decode().then(done).catch(done);
+                    } else {
+                      done();
+                    }
+                    return;
+                  }
+                  const timer = window.setTimeout(done, 1500);
+                  const finish = () => {
+                    window.clearTimeout(timer);
+                    done();
+                  };
+                  img.addEventListener("load", finish, { once: true });
+                  img.addEventListener("error", finish, { once: true });
+                })
+            )
+          );
+        }
+
+        async function triggerPrintForSubmission(sub, options) {
           lastPrintedSubmission = sub;
           const stage = document.getElementById("print-stage");
           stage.innerHTML = buildPrintableNotaHtml(sub, options);
           updatePrintPageSize("receipt");
+          await waitForStageImages(stage);
           window.print();
         }
 
@@ -5441,7 +5459,7 @@
 
           const tabs = [
             { id: "tab-a", label: "Formulir Pengajuan Baru" },
-            { id: "tab-b", label: "Periksa Status Pengajuan & Cetak Nota Manual" },
+            { id: "tab-b", label: "Cek Nota Manual" },
           ];
 
           const buildButtons = (prefix) =>
@@ -6722,11 +6740,12 @@
           );
         }
 
-        function triggerPrintForMonthlyReport() {
+        async function triggerPrintForMonthlyReport() {
           const summary = getActiveMonthlyReportSummary();
           const stage = document.getElementById("print-stage");
           stage.innerHTML = buildPrintableMonthlyReportHtml(summary);
           updatePrintPageSize("report");
+          await waitForStageImages(stage);
           window.print();
         }
 
