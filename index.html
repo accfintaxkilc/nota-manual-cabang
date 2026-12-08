@@ -4413,6 +4413,18 @@
           );
         }
 
+        function resolveProofImageSrc(src) {
+          const s = String(src || "").trim();
+          if (!s) return "";
+          const driveMatch =
+            s.match(/https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) ||
+            s.match(/https?:\/\/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+          if (driveMatch && driveMatch[1]) {
+            return "https://drive.google.com/thumbnail?id=" + driveMatch[1] + "&sz=w1600";
+          }
+          return s;
+        }
+
         function buildSheetsSafeSubmission(sub, maxCellChars) {
           const limit = maxCellChars || 45000;
           const safeParafPengaju =
@@ -4420,13 +4432,21 @@
           const safeParafKacab =
             sub.parafKacab && sub.parafKacab.length <= limit ? sub.parafKacab : null;
 
-          let safeItems = (sub.items || []).map((it) => Object.assign({}, it));
-          if (JSON.stringify(safeItems).length > limit) {
-            safeItems = safeItems.map((it) =>
-              Object.assign({}, it, {
-                buktiBase64: "",
-              })
-            );
+          const safeItems = (sub.items || []).map((it) => Object.assign({}, it));
+          while (JSON.stringify(safeItems).length > limit) {
+            let largestIdx = -1;
+            let largestLen = 0;
+            for (let i = 0; i < safeItems.length; i++) {
+              const len = String(safeItems[i].buktiBase64 || "").length;
+              if (len > largestLen) {
+                largestLen = len;
+                largestIdx = i;
+              }
+            }
+            if (largestIdx === -1) break;
+            safeItems[largestIdx] = Object.assign({}, safeItems[largestIdx], {
+              buktiBase64: "",
+            });
           }
 
           return Object.assign({}, sub, {
@@ -4436,8 +4456,17 @@
           });
         }
 
-        function buildSubmitNotaPayload(sub) {
-          const safeData = buildSheetsSafeSubmission(sub, 45000);
+        function buildSubmitNotaPayload(sub, compressedForSheets) {
+          const safeData = buildSheetsSafeSubmission(compressedForSheets || sub, 45000);
+          const proofFiles = (sub.items || [])
+            .filter((it) => Boolean(it && it.buktiBase64 && String(it.buktiBase64).startsWith("data:image/")))
+            .map((it) => ({
+              itemId: it.id,
+              namaItem: it.namaItem,
+              buktiNama: it.buktiNama || "bukti-nota.jpg",
+              buktiType: it.buktiType || "image/jpeg",
+              buktiBase64: it.buktiBase64,
+            }));
           const itemsSummary = (sub.items || [])
             .map(
               (it) =>
@@ -4471,6 +4500,7 @@
             quotaCycle: sub.quotaCycle,
             branchSeq: sub.branchSeq,
             createdAtIso: sub.createdAtIso,
+            proofFiles: proofFiles,
             data: safeData,
           };
         }
@@ -4596,6 +4626,7 @@
               buktiNama: it && it.buktiNama ? String(it.buktiNama) : "",
               buktiType: it && it.buktiType ? String(it.buktiType) : "",
               buktiBase64: it && it.buktiBase64 ? String(it.buktiBase64) : "",
+              buktiUrl: it && it.buktiUrl ? String(it.buktiUrl) : "",
             };
           });
 
@@ -4670,11 +4701,29 @@
                 existing.approvalSyncPending === true ||
                 existing.parafSyncPending === true;
 
+              const mergedItems =
+                remote.items.length > 0
+                  ? remote.items.map((rItem, idx) => {
+                      const localMatch =
+                        (existing.items || []).find((lItem) => lItem.id && lItem.id === rItem.id) ||
+                        (existing.items || [])[idx];
+                      if (!localMatch) return rItem;
+                      const hasRemoteProof = Boolean(rItem.buktiUrl || rItem.buktiBase64);
+                      if (hasRemoteProof) return rItem;
+                      return Object.assign({}, rItem, {
+                        buktiNama: rItem.buktiNama || localMatch.buktiNama || "",
+                        buktiType: rItem.buktiType || localMatch.buktiType || "",
+                        buktiBase64: localMatch.buktiBase64 || "",
+                        buktiUrl: localMatch.buktiUrl || "",
+                      });
+                    })
+                  : existing.items;
+
               byTicket.set(
                 key,
                 Object.assign({}, remote, {
                   id: existing.id || remote.id,
-                  items: remote.items.length > 0 ? remote.items : existing.items,
+                  items: mergedItems,
                   parafPengaju: existing.parafSyncPending
                     ? existing.parafPengaju
                     : remote.parafPengaju || existing.parafPengaju,
@@ -4805,7 +4854,8 @@
                   parafKacab: safeSub.parafKacab,
                 };
               } else {
-                payload = buildSubmitNotaPayload(sub);
+                const preparedSub = await prepareSubmissionForSheetsAsync(sub, 43500);
+                payload = buildSubmitNotaPayload(sub, preparedSub);
               }
 
               const res = await postToAppsScript(payload, { silent: true });
@@ -4980,8 +5030,104 @@
           return false;
         }
 
+        function compressImageElementToBudget(img, initialMaxDim, targetMaxChars) {
+          const maxDim = initialMaxDim || 760;
+          const steps = [
+            { dim: maxDim, q: 0.65 },
+            { dim: Math.min(maxDim, 640), q: 0.56 },
+            { dim: Math.min(maxDim, 520), q: 0.46 },
+            { dim: Math.min(maxDim, 420), q: 0.38 },
+            { dim: Math.min(maxDim, 320), q: 0.32 },
+          ];
+          let best = "";
+          for (let i = 0; i < steps.length; i++) {
+            const step = steps[i];
+            let w = img.width;
+            let h = img.height;
+            if (w > step.dim || h > step.dim) {
+              if (w >= h) {
+                h = Math.max(1, Math.round((h * step.dim) / w));
+                w = step.dim;
+              } else {
+                w = Math.max(1, Math.round((w * step.dim) / h));
+                h = step.dim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) break;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const candidate = canvas.toDataURL("image/jpeg", step.q);
+            if (!best || candidate.length < best.length) {
+              best = candidate;
+            }
+            if (!targetMaxChars || candidate.length <= targetMaxChars) {
+              return candidate;
+            }
+          }
+          return best;
+        }
+
+        function compressDataUrlToBudget(dataUrl, maxChars) {
+          const src = String(dataUrl || "");
+          if (!src || !src.startsWith("data:image/") || src.length <= maxChars) {
+            return Promise.resolve(src);
+          }
+          return new Promise((resolve) => {
+            const img = new Image();
+            img.onerror = () => resolve(src);
+            img.onload = () => {
+              const compressed = compressImageElementToBudget(img, 640, maxChars);
+              resolve(compressed && compressed.length < src.length ? compressed : src);
+            };
+            img.src = src;
+          });
+        }
+
+        async function prepareSubmissionForSheetsAsync(sub, maxCellChars) {
+          const limit = maxCellChars || 43500;
+          const items = (sub.items || []).map((it) => Object.assign({}, it));
+          if (JSON.stringify(items).length <= limit) {
+            return Object.assign({}, sub, { items: items });
+          }
+
+          const proofIndices = [];
+          for (let i = 0; i < items.length; i++) {
+            if (items[i].buktiBase64 && String(items[i].buktiBase64).startsWith("data:image/")) {
+              proofIndices.push(i);
+            }
+          }
+          if (proofIndices.length === 0) {
+            return Object.assign({}, sub, { items: items });
+          }
+
+          const strippedItems = items.map((it) => Object.assign({}, it, { buktiBase64: "" }));
+          const baseOverhead = JSON.stringify(strippedItems).length + 600;
+          const perProofBudget = Math.max(
+            7500,
+            Math.floor((limit - baseOverhead) / proofIndices.length)
+          );
+
+          for (let j = 0; j < proofIndices.length; j++) {
+            const idx = proofIndices[j];
+            items[idx].buktiBase64 = await compressDataUrlToBudget(
+              items[idx].buktiBase64,
+              perProofBudget
+            );
+          }
+
+          return Object.assign({}, sub, { items: items });
+        }
+
         function readFileAsDataUrl(file, options) {
           const maxRawBytes = (options && options.maxBytes) || 5 * 1024 * 1024;
+          const targetMaxChars =
+            (options && options.targetMaxChars) ||
+            (options && options.maxDim && options.maxDim <= 600 ? 30000 : 38000);
           const isImage = isAllowedImageFile(file);
           return new Promise((resolve, reject) => {
             if (!isImage) {
@@ -4996,38 +5142,16 @@
             reader.onerror = () => reject(new Error("Gagal membaca file."));
             reader.onload = () => {
               const result = String(reader.result || "");
-              if (file.size <= 25 * 1024) {
+              if (result.length <= targetMaxChars && file.size <= 25 * 1024) {
                 resolve(result);
                 return;
               }
               const img = new Image();
               img.onerror = () => resolve(result);
               img.onload = () => {
-                const maxDim = (options && options.maxDim) || 800;
-                let w = img.width;
-                let h = img.height;
-                if (w > maxDim || h > maxDim) {
-                  if (w >= h) {
-                    h = Math.round((h * maxDim) / w);
-                    w = maxDim;
-                  } else {
-                    w = Math.round((w * maxDim) / h);
-                    h = maxDim;
-                  }
-                }
-                const canvas = document.createElement("canvas");
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext("2d");
-                if (!ctx) {
-                  resolve(result);
-                  return;
-                }
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(0, 0, w, h);
-                ctx.drawImage(img, 0, 0, w, h);
-                const compressed = canvas.toDataURL("image/jpeg", 0.65);
-                resolve(compressed.length < result.length ? compressed : result);
+                const maxDim = (options && options.maxDim) || 760;
+                const compressed = compressImageElementToBudget(img, maxDim, targetMaxChars);
+                resolve(compressed && compressed.length < result.length ? compressed : result);
               };
               img.src = result;
             };
@@ -5400,26 +5524,38 @@
           modal.classList.remove("flex");
         }
 
-        function openProofModal(itemName, mimeType, base64Data) {
+        function openProofModal(itemName, mimeType, rawProofSrc, fileName) {
           const modal = document.getElementById("proof-preview-modal");
           const title = document.getElementById("proof-modal-title");
           const body = document.getElementById("proof-modal-body");
           title.textContent = "Bukti Pembayaran — " + itemName;
+          const displaySrc = resolveProofImageSrc(rawProofSrc);
           const isPdf =
             (mimeType && mimeType.includes("pdf")) ||
-            (base64Data && base64Data.startsWith("data:application/pdf"));
+            (displaySrc && displaySrc.startsWith("data:application/pdf"));
+          const safeFileName = escapeHtml(fileName || "bukti-nota.jpg");
+          const actionBar = isValidImageSource(rawProofSrc)
+            ? '<div class="mt-3 flex justify-center gap-3"><a href="' +
+              escapeHtml(rawProofSrc) +
+              '" target="_blank" rel="noopener noreferrer" download="' +
+              safeFileName +
+              '" class="inline-flex items-center rounded-lg border border-sky-200 bg-white px-3.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300">Buka / Unduh Bukti</a></div>'
+            : "";
+
           if (isPdf) {
             body.innerHTML =
               '<iframe src="' +
-              escapeHtml(base64Data) +
-              '" class="h-[72vh] w-full rounded-lg border border-slate-200 bg-white" title="Bukti PDF"></iframe>';
-          } else if (isValidImageSource(base64Data)) {
+              escapeHtml(displaySrc) +
+              '" class="h-[72vh] w-full rounded-lg border border-slate-200 bg-white" title="Bukti PDF"></iframe>' +
+              actionBar;
+          } else if (isValidImageSource(displaySrc)) {
             body.innerHTML =
               '<img src="' +
-              escapeHtml(base64Data) +
+              escapeHtml(displaySrc) +
               '" alt="' +
               escapeHtml(itemName) +
-              '" onerror="this.style.display=\'none\'" class="mx-auto max-h-[72vh] rounded-lg object-contain" />';
+              '" onerror="this.style.display=\'none\'" class="mx-auto max-h-[68vh] rounded-lg object-contain" />' +
+              actionBar;
           } else {
             body.innerHTML =
               '<p class="py-8 text-xs text-slate-500 dark:text-slate-400">Pratinjau gambar bukti tidak tersedia.</p>';
@@ -6052,7 +6188,9 @@
 
             if (isOnlineConfigured) {
               const targetTicket = newRecord.ticketNumber;
-              void postToAppsScript(buildSubmitNotaPayload(newRecord)).then((syncRes) => {
+              void prepareSubmissionForSheetsAsync(newRecord, 43500)
+                .then((preparedSub) => postToAppsScript(buildSubmitNotaPayload(newRecord, preparedSub)))
+                .then((syncRes) => {
                 if (syncRes.ok && syncRes.mode === "online") {
                   const updatedList = markSubmissionSyncedInList(
                     getSubmissions(),
@@ -7114,7 +7252,8 @@
               const isApproved = s.status === "Disetujui";
               const itemListHtml = s.items
                 .map((it) => {
-                  const proofBtn = it.buktiBase64
+                  const hasProof = Boolean(it.buktiUrl || it.buktiBase64);
+                  const proofBtn = hasProof
                     ? '<button type="button" data-view-proof-sub="' +
                       escapeHtml(s.id) +
                       '" data-view-proof-item="' +
@@ -7227,8 +7366,9 @@
               const sub = getSubmissions().find((x) => x.id === subId);
               if (!sub) return;
               const item = sub.items.find((x) => x.id === itemId);
-              if (item && item.buktiBase64) {
-                openProofModal(item.namaItem, item.buktiType, item.buktiBase64);
+              const proofSrc = item && (item.buktiUrl || item.buktiBase64);
+              if (item && proofSrc) {
+                openProofModal(item.namaItem, item.buktiType, proofSrc, item.buktiNama);
               }
             });
           });
