@@ -4147,6 +4147,7 @@
         let adminUnlocked = false;
         let isBackgroundSyncRunning = false;
         let backgroundSyncTimerId = null;
+        const inFlightSyncKeys = new Set();
 
         // ------------------ Pure Logic Helpers ------------------
         function pad2(n) {
@@ -4793,10 +4794,24 @@
           return queue;
         }
 
-        function markSubmissionSyncedInList(submissions, targetId, syncedAtIso) {
+        function markSubmissionSyncedInList(submissions, targetId, syncedAtIso, serverItems) {
           return submissions.map((sub) => {
             if (!sub || sub.id !== targetId) return sub;
+            let nextItems = sub.items;
+            if (Array.isArray(serverItems) && serverItems.length > 0 && Array.isArray(sub.items)) {
+              nextItems = sub.items.map((localIt, idx) => {
+                const srvIt =
+                  serverItems.find((x) => x && x.id && x.id === localIt.id) || serverItems[idx];
+                if (srvIt && srvIt.buktiUrl) {
+                  return Object.assign({}, localIt, {
+                    buktiUrl: String(srvIt.buktiUrl),
+                  });
+                }
+                return localIt;
+              });
+            }
             return Object.assign({}, sub, {
+              items: nextItems,
               syncStatus: "synced",
               approvalSyncPending: false,
               parafSyncPending: false,
@@ -4829,45 +4844,56 @@
             for (let i = 0; i < pendingQueue.length; i++) {
               const task = pendingQueue[i];
               const sub = task.submission;
-              attemptedCount += 1;
-
-              let payload;
-              if (task.syncType === "approve_nota") {
-                payload = {
-                  action: "approve_nota",
-                  sheetName: sub.cabang,
-                  cabang: sub.cabang,
-                  ticketNumber: sub.ticketNumber,
-                  status: "Disetujui",
-                  approvedAtIso: sub.approvedAtIso,
-                  approvedAtText: sub.approvedAtText,
-                  nomorNotaManual: sub.nomorNotaManual,
-                };
-              } else if (task.syncType === "upload_paraf") {
-                const safeSub = buildSheetsSafeSubmission(sub, 45000);
-                payload = {
-                  action: "upload_paraf",
-                  sheetName: sub.cabang,
-                  cabang: sub.cabang,
-                  ticketNumber: sub.ticketNumber,
-                  parafPengaju: safeSub.parafPengaju,
-                  parafKacab: safeSub.parafKacab,
-                };
-              } else {
-                const preparedSub = await prepareSubmissionForSheetsAsync(sub, 43500);
-                payload = buildSubmitNotaPayload(sub, preparedSub);
+              const syncKey = task.syncType + ":" + sub.id;
+              if (inFlightSyncKeys.has(syncKey)) {
+                continue;
               }
 
-              const res = await postToAppsScript(payload, { silent: true });
-              if (res.ok && res.mode === "online") {
-                const latestList = getSubmissions();
-                const updatedList = markSubmissionSyncedInList(
-                  latestList,
-                  sub.id,
-                  new Date().toISOString()
-                );
-                saveSubmissions(updatedList);
-                syncedCount += 1;
+              inFlightSyncKeys.add(syncKey);
+              attemptedCount += 1;
+
+              try {
+                let payload;
+                if (task.syncType === "approve_nota") {
+                  payload = {
+                    action: "approve_nota",
+                    sheetName: sub.cabang,
+                    cabang: sub.cabang,
+                    ticketNumber: sub.ticketNumber,
+                    status: "Disetujui",
+                    approvedAtIso: sub.approvedAtIso,
+                    approvedAtText: sub.approvedAtText,
+                    nomorNotaManual: sub.nomorNotaManual,
+                  };
+                } else if (task.syncType === "upload_paraf") {
+                  const safeSub = buildSheetsSafeSubmission(sub, 45000);
+                  payload = {
+                    action: "upload_paraf",
+                    sheetName: sub.cabang,
+                    cabang: sub.cabang,
+                    ticketNumber: sub.ticketNumber,
+                    parafPengaju: safeSub.parafPengaju,
+                    parafKacab: safeSub.parafKacab,
+                  };
+                } else {
+                  const preparedSub = await prepareSubmissionForSheetsAsync(sub, 43500);
+                  payload = buildSubmitNotaPayload(sub, preparedSub);
+                }
+
+                const res = await postToAppsScript(payload, { silent: true });
+                if (res.ok && res.mode === "online") {
+                  const latestList = getSubmissions();
+                  const updatedList = markSubmissionSyncedInList(
+                    latestList,
+                    sub.id,
+                    new Date().toISOString(),
+                    res.data && res.data.items
+                  );
+                  saveSubmissions(updatedList);
+                  syncedCount += 1;
+                }
+              } finally {
+                inFlightSyncKeys.delete(syncKey);
               }
             }
           } finally {
@@ -6188,31 +6214,37 @@
 
             if (isOnlineConfigured) {
               const targetTicket = newRecord.ticketNumber;
+              const submitSyncKey = "submit_nota:" + newRecord.id;
+              inFlightSyncKeys.add(submitSyncKey);
               void prepareSubmissionForSheetsAsync(newRecord, 43500)
                 .then((preparedSub) => postToAppsScript(buildSubmitNotaPayload(newRecord, preparedSub)))
                 .then((syncRes) => {
-                if (syncRes.ok && syncRes.mode === "online") {
-                  const updatedList = markSubmissionSyncedInList(
-                    getSubmissions(),
-                    newRecord.id,
-                    new Date().toISOString()
-                  );
-                  saveSubmissions(updatedList);
-                  const currentConfirmTicket =
-                    document.getElementById("confirm-ticket-number").textContent.trim();
-                  if (currentConfirmTicket === targetTicket) {
-                    syncNoteEl.textContent =
-                      "Data telah dibackup ke Google Sheets cabang " + newRecord.cabang + ".";
+                  if (syncRes.ok && syncRes.mode === "online") {
+                    const updatedList = markSubmissionSyncedInList(
+                      getSubmissions(),
+                      newRecord.id,
+                      new Date().toISOString(),
+                      syncRes.data && syncRes.data.items
+                    );
+                    saveSubmissions(updatedList);
+                    const currentConfirmTicket =
+                      document.getElementById("confirm-ticket-number").textContent.trim();
+                    if (currentConfirmTicket === targetTicket) {
+                      syncNoteEl.textContent =
+                        "Data telah dibackup ke Google Sheets cabang " + newRecord.cabang + ".";
+                    }
+                  } else {
+                    const currentConfirmTicket =
+                      document.getElementById("confirm-ticket-number").textContent.trim();
+                    if (currentConfirmTicket === targetTicket) {
+                      syncNoteEl.textContent =
+                        "Data tersimpan lokal (sinkronisasi ulang ke Google Sheets berjalan otomatis).";
+                    }
                   }
-                } else {
-                  const currentConfirmTicket =
-                    document.getElementById("confirm-ticket-number").textContent.trim();
-                  if (currentConfirmTicket === targetTicket) {
-                    syncNoteEl.textContent =
-                      "Data tersimpan lokal (sinkronisasi ulang ke Google Sheets berjalan otomatis).";
-                  }
-                }
-              });
+                })
+                .finally(() => {
+                  inFlightSyncKeys.delete(submitSyncKey);
+                });
             }
 
             // Pesan otomatis WhatsApp ke 6285117497240 (hanya nama pengaju, nomor tiket, dan cabang)
