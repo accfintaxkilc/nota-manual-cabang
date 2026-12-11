@@ -2589,6 +2589,7 @@
                     class="mt-2 block w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 dark:focus:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-400"
                   >
                     <option value="">-- Pilih Cabang --</option>
+                    <option value="Pare">Pare (PAR)</option>
                     <option value="Bogor">Bogor (BGR)</option>
                     <option value="Yogya">Yogya (YGY)</option>
                     <option value="Lampung">Lampung (LPG)</option>
@@ -2618,6 +2619,7 @@
                       ></span>
                     </div>
                     <div
+                      id="quota-progress-wrap"
                       class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-sky-200/80 dark:bg-slate-700"
                     >
                       <div
@@ -2664,7 +2666,7 @@
                 Silakan pilih cabang pada kolom di atas untuk membuka formulir pengajuan nota manual.
               </p>
               <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Setiap cabang memiliki batas 10 kali pengisian aktif sebelum perlu dibuka kembali oleh Administrator.
+                Setiap cabang memiliki batas 10 kali pengisian aktif sebelum perlu dibuka kembali oleh Administrator (khusus Cabang Pare tanpa batas maksimal).
               </p>
             </div>
 
@@ -2767,7 +2769,7 @@
                   <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
                     Informasi Pengaju, Vendor & Transaksi
                   </h2>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p id="form-section-identitas-desc" class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     Lengkapi identitas pengaju, Kepala Cabang (Kacab), informasi nota pembelian, dan kontak vendor.
                   </p>
                 </div>
@@ -2791,6 +2793,7 @@
 
                   <div>
                     <label
+                      id="kacab-name-label"
                       for="kacab-name"
                       class="block text-sm font-semibold text-slate-800 dark:text-slate-200"
                     >
@@ -2949,7 +2952,10 @@
                   <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
                     Paraf Penandatangan & Pernyataan Kebenaran Nota
                   </h2>
-                  <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p
+                    id="form-section-paraf-desc"
+                    class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
+                  >
                     Unggah gambar paraf Pengaju dan Kepala Cabang (Kacab) agar langsung tercetak pada struk nota manual.
                   </p>
                 </div>
@@ -2992,6 +2998,7 @@
                   >
                     <div class="flex items-center justify-between gap-2">
                       <label
+                        id="form-upload-paraf-kacab-label"
                         for="form-upload-paraf-kacab"
                         class="text-xs font-bold text-slate-800 dark:text-slate-200"
                       >
@@ -3048,12 +3055,12 @@
                     Seluruh data vendor, tanggal nota, rincian item, nominal transaksi, serta bukti pembayaran yang dilampirkan wajib berasal dari pengeluaran operasional cabang yang sah, akurat, dan tidak boleh diajukan secara ganda.
                   </li>
                   <li>
-                    <span class="font-semibold text-slate-900 dark:text-slate-100">Batas Kuota Pengisian Cabang (10x Aktif):</span>
-                    Setiap cabang memiliki kuota maksimal 10 kali pengajuan aktif. Apabila kuota penuh, akses formulir terkunci otomatis dan hanya dapat dibuka kembali oleh Administrator Finance.
+                    <span id="terms-quota-title" class="font-semibold text-slate-900 dark:text-slate-100">Batas Kuota Pengisian Cabang (10x Aktif):</span>
+                    <span id="terms-quota-desc">Setiap cabang memiliki kuota maksimal 10 kali pengajuan aktif. Apabila kuota penuh, akses formulir terkunci otomatis dan hanya dapat dibuka kembali oleh Administrator Finance.</span>
                   </li>
                   <li>
                     <span class="font-semibold text-slate-900 dark:text-slate-100">Otorisasi & Pertanggungjawaban Penuh:</span>
-                    Pengaju dan Kepala Cabang (Kacab) yang tercantum bertanggung jawab penuh secara administratif dan finansial atas kebenaran data nota apabila ditemukan ketidaksesuaian saat pemeriksaan atau audit di kemudian hari.
+                    Pengaju dan <span id="terms-approver-role">Kepala Cabang (Kacab)</span> yang tercantum bertanggung jawab penuh secara administratif dan finansial atas kebenaran data nota apabila ditemukan ketidaksesuaian saat pemeriksaan atau audit di kemudian hari.
                   </li>
                   <li>
                     <span class="font-semibold text-slate-900 dark:text-slate-100">Validitas Verifikasi Finance:</span>
@@ -3221,7 +3228,10 @@
               >
                 <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <h2
+                      id="tab-b-paraf-heading"
+                      class="text-sm font-bold text-slate-900 dark:text-slate-100"
+                    >
                       Kelengkapan Paraf Pengaju &amp; Kacab
                     </h2>
                     <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -3266,6 +3276,7 @@
                   >
                     <div class="flex items-center justify-between gap-2">
                       <label
+                        id="tab-b-upload-paraf-kacab-label"
                         for="tab-b-upload-paraf-kacab"
                         class="text-xs font-bold text-slate-800 dark:text-slate-200"
                       >
@@ -3570,6 +3581,7 @@
                     class="mt-1 block w-full rounded-xl border border-sky-200 bg-sky-50/30 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 dark:focus:text-slate-100 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
                     <option value="ALL">Semua Cabang</option>
+                    <option value="Pare">Pare</option>
                     <option value="Bogor">Bogor</option>
                     <option value="Yogya">Yogya</option>
                     <option value="Lampung">Lampung</option>
@@ -3742,6 +3754,7 @@
                       class="mt-1 block w-full rounded-xl border border-sky-200 bg-sky-50/30 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 dark:focus:text-slate-100 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     >
                       <option value="ALL">Semua Cabang</option>
+                      <option value="Pare">Pare</option>
                       <option value="Bogor">Bogor</option>
                       <option value="Yogya">Yogya</option>
                       <option value="Lampung">Lampung</option>
@@ -4078,6 +4091,7 @@
         const BACKGROUND_SYNC_INTERVAL_MS = 30000;
 
         const BRANCHES = [
+          "Pare",
           "Bogor",
           "Yogya",
           "Lampung",
@@ -4090,6 +4104,7 @@
         ];
 
         const BRANCH_CODES = {
+          Pare: "PAR",
           Bogor: "BGR",
           Yogya: "YGY",
           Lampung: "LPG",
@@ -4331,23 +4346,33 @@
           localStorage.setItem(STORAGE_BRANCH_LOCK_KEY, JSON.stringify(locks));
         }
 
-        function getBranchLockState(activeCount, isManuallyLocked) {
+        function hasBranchQuotaLimit(cabang) {
+          return String(cabang || "").trim().toLowerCase() !== "pare";
+        }
+
+        function getApproverRoleLabel(cabang) {
+          return String(cabang || "").trim().toLowerCase() === "pare"
+            ? "Atasan Langsung"
+            : "Kacab";
+        }
+
+        function getBranchLockState(activeCount, isManuallyLocked, cabang) {
           if (isManuallyLocked) {
             return { isLocked: true, reason: "manual" };
           }
-          if (activeCount >= MAX_QUOTA) {
+          if (hasBranchQuotaLimit(cabang) && activeCount >= MAX_QUOTA) {
             return { isLocked: true, reason: "quota" };
           }
           return { isLocked: false, reason: "none" };
         }
 
-        function applyBranchLockToggle(currentCycle, activeCount, isManuallyLocked) {
+        function applyBranchLockToggle(currentCycle, activeCount, isManuallyLocked, cabang) {
           const safeCycle = Number.isInteger(currentCycle) && currentCycle >= 1 ? currentCycle : 1;
-          const lockState = getBranchLockState(activeCount, isManuallyLocked);
+          const lockState = getBranchLockState(activeCount, isManuallyLocked, cabang);
           if (!lockState.isLocked) {
             return { nextCycle: safeCycle, nextManualLocked: true };
           }
-          if (activeCount >= MAX_QUOTA) {
+          if (hasBranchQuotaLimit(cabang) && activeCount >= MAX_QUOTA) {
             return { nextCycle: safeCycle + 1, nextManualLocked: false };
           }
           return { nextCycle: safeCycle, nextManualLocked: false };
@@ -5363,12 +5388,14 @@
             "</div>" +
             "    </div>" +
             "    <div>" +
-            '      <p class="text-[10px] font-bold uppercase tracking-wide text-slate-600">Paraf Kacab</p>' +
+            '      <p class="text-[10px] font-bold uppercase tracking-wide text-slate-600">Paraf ' +
+            escapeHtml(getApproverRoleLabel(sub.cabang)) +
+            "</p>" +
             '      <div class="my-1.5 flex min-h-14 items-center justify-center">' +
             parafKacabBox +
             "      </div>" +
             '      <div class="mx-auto border-t border-slate-400 pt-1 text-[11px] font-semibold text-slate-800">' +
-            escapeHtml(sub.namaKacab || "Kacab " + sub.cabang) +
+            escapeHtml(sub.namaKacab || getApproverRoleLabel(sub.cabang) + " " + sub.cabang) +
             "</div>" +
             "    </div>" +
             "  </div>" +
@@ -5675,14 +5702,77 @@
           renderPublicNav();
         }
 
+        function syncFormApproverRoleLabels(branch) {
+          const isPare = String(branch || "").trim().toLowerCase() === "pare";
+          const roleLabel = getApproverRoleLabel(branch);
+          const roleLong = isPare ? "Atasan Langsung" : "Kepala Cabang (Kacab)";
+
+          const descEl = document.getElementById("form-section-identitas-desc");
+          if (descEl) {
+            descEl.textContent =
+              "Lengkapi identitas pengaju, " +
+              roleLong +
+              ", informasi nota pembelian, dan kontak vendor.";
+          }
+
+          const kacabLabel = document.getElementById("kacab-name-label");
+          if (kacabLabel) {
+            kacabLabel.innerHTML =
+              "Nama " +
+              escapeHtml(roleLabel) +
+              ' <span class="text-rose-600 dark:text-rose-400">*</span>';
+          }
+
+          const kacabInput = document.getElementById("kacab-name");
+          if (kacabInput) {
+            kacabInput.placeholder = isPare
+              ? "Contoh: Nama Atasan Langsung"
+              : "Contoh: Budi Santoso";
+          }
+
+          const parafDesc = document.getElementById("form-section-paraf-desc");
+          if (parafDesc) {
+            parafDesc.textContent =
+              "Unggah gambar paraf Pengaju dan " +
+              roleLong +
+              " agar langsung tercetak pada struk nota manual.";
+          }
+
+          const parafLabel = document.getElementById("form-upload-paraf-kacab-label");
+          if (parafLabel) {
+            parafLabel.textContent = "Unggah Paraf " + roleLabel + " (Gambar)";
+          }
+
+          const termsQuotaTitle = document.getElementById("terms-quota-title");
+          const termsQuotaDesc = document.getElementById("terms-quota-desc");
+          if (termsQuotaTitle && termsQuotaDesc) {
+            if (isPare) {
+              termsQuotaTitle.textContent = "Pengajuan Tanpa Batas Kuota (Cabang Pare):";
+              termsQuotaDesc.textContent =
+                "Khusus Cabang Pare tidak memiliki batas maksimal pengajuan aktif, kecuali jika akses formulir dikunci sementara oleh Administrator Finance.";
+            } else {
+              termsQuotaTitle.textContent = "Batas Kuota Pengisian Cabang (10x Aktif):";
+              termsQuotaDesc.textContent =
+                "Setiap cabang memiliki kuota maksimal 10 kali pengajuan aktif. Apabila kuota penuh, akses formulir terkunci otomatis dan hanya dapat dibuka kembali oleh Administrator Finance.";
+            }
+          }
+
+          const termsRoleEl = document.getElementById("terms-approver-role");
+          if (termsRoleEl) {
+            termsRoleEl.textContent = roleLong;
+          }
+        }
+
         function updateBranchQuotaView() {
           const branch = document.getElementById("branch-select").value;
           selectedBranch = branch;
+          syncFormApproverRoleLabels(branch);
 
           const indicatorBox = document.getElementById("quota-indicator-box");
           const statusCard = document.getElementById("quota-status-card");
           const statusText = document.getElementById("quota-status-text");
           const statusCount = document.getElementById("quota-status-count");
+          const progressWrap = document.getElementById("quota-progress-wrap");
           const progressBar = document.getElementById("quota-progress-bar");
           const lockedAlert = document.getElementById("quota-locked-alert");
           const lockedMsg = document.getElementById("quota-locked-message");
@@ -5708,10 +5798,16 @@
           const cycles = getQuotaCycles();
           const locks = getBranchLocks();
           const activeCount = getActiveQuotaCount(branch, submissions, cycles);
-          const lockState = getBranchLockState(activeCount, Boolean(locks[branch]));
-          const pct = Math.min(100, Math.round((activeCount / MAX_QUOTA) * 100));
+          const hasLimit = hasBranchQuotaLimit(branch);
+          const lockState = getBranchLockState(activeCount, Boolean(locks[branch]), branch);
+          const pct = hasLimit ? Math.min(100, Math.round((activeCount / MAX_QUOTA) * 100)) : 100;
 
-          statusCount.textContent = activeCount + " / " + MAX_QUOTA + " terpakai";
+          if (progressWrap) {
+            progressWrap.classList.toggle("hidden", !hasLimit && !lockState.isLocked);
+          }
+          statusCount.textContent = hasLimit
+            ? activeCount + " / " + MAX_QUOTA + " terpakai"
+            : activeCount + " pengisian (Tanpa Batas)";
           progressBar.style.width = pct + "%";
 
           if (lockState.isLocked) {
@@ -5735,12 +5831,15 @@
             formEl.classList.add("hidden");
           } else {
             const nextFill = activeCount + 1;
-            statusText.textContent =
-              "Pengisian ke-" +
-              nextFill +
-              " dari maksimal 10 pengisian aktif untuk Cabang " +
-              branch;
-            statusCount.className = "font-mono text-xs font-bold text-blue-700 dark:text-sky-300";
+            statusText.textContent = hasLimit
+              ? "Pengisian ke-" +
+                nextFill +
+                " dari maksimal 10 pengisian aktif untuk Cabang " +
+                branch
+              : "Pengisian ke-" + nextFill + " untuk Cabang " + branch + " (tanpa batas maksimal)";
+            statusCount.className = hasLimit
+              ? "font-mono text-xs font-bold text-blue-700 dark:text-sky-300"
+              : "font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300";
             progressBar.className =
               "h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-sky-400";
             statusCard.className =
@@ -6031,7 +6130,8 @@
                 formParafKacab = dataUrl;
                 updateFormSignaturePreview("kacab", dataUrl);
               } catch (err) {
-                showFormError(err.message || "Gagal memuat paraf Kacab.");
+                const roleLabel = getApproverRoleLabel(document.getElementById("branch-select").value);
+                showFormError(err.message || "Gagal memuat paraf " + roleLabel + ".");
                 e.target.value = "";
               }
             });
@@ -6066,7 +6166,7 @@
             const cycles = getQuotaCycles();
             const locks = getBranchLocks();
             const activeCount = getActiveQuotaCount(cabang, submissions, cycles);
-            if (getBranchLockState(activeCount, Boolean(locks[cabang])).isLocked) {
+            if (getBranchLockState(activeCount, Boolean(locks[cabang]), cabang).isLocked) {
               updateBranchQuotaView();
               return;
             }
@@ -6084,7 +6184,7 @@
               return;
             }
             if (!namaKacab) {
-              showFormError("Nama Kacab wajib diisi.");
+              showFormError("Nama " + getApproverRoleLabel(cabang) + " wajib diisi.");
               return;
             }
             if (!tanggalNota) {
@@ -6266,14 +6366,22 @@
 
             // Update quota indicator immediately
             const newActiveCount = getActiveQuotaCount(cabang, nextList, cycles);
-            document.getElementById("quota-status-count").textContent =
-              newActiveCount + " / " + MAX_QUOTA + " terpakai";
+            const hasLimitAfter = hasBranchQuotaLimit(cabang);
+            const progressWrapAfter = document.getElementById("quota-progress-wrap");
+            if (progressWrapAfter) {
+              progressWrapAfter.classList.toggle("hidden", !hasLimitAfter);
+            }
+            document.getElementById("quota-status-count").textContent = hasLimitAfter
+              ? newActiveCount + " / " + MAX_QUOTA + " terpakai"
+              : newActiveCount + " pengisian (Tanpa Batas)";
             document.getElementById("quota-progress-bar").style.width =
-              Math.min(100, Math.round((newActiveCount / MAX_QUOTA) * 100)) + "%";
-            document.getElementById("quota-status-text").textContent =
-              newActiveCount >= MAX_QUOTA
+              (hasLimitAfter ? Math.min(100, Math.round((newActiveCount / MAX_QUOTA) * 100)) : 100) +
+              "%";
+            document.getElementById("quota-status-text").textContent = hasLimitAfter
+              ? newActiveCount >= MAX_QUOTA
                 ? "Kuota pengisian aktif untuk Cabang " + cabang + " telah penuh (10/10)"
-                : "Kuota aktif Cabang " + cabang + ": " + newActiveCount + " dari 10 pengisian terpakai";
+                : "Kuota aktif Cabang " + cabang + ": " + newActiveCount + " dari 10 pengisian terpakai"
+              : "Total pengisian aktif Cabang " + cabang + ": " + newActiveCount + " (tanpa batas maksimal)";
 
             activeTicketForPrint = newRecord.ticketNumber;
             resetSubmissionFormFields();
@@ -6333,6 +6441,16 @@
           }
           if (clearKacabBtn) {
             clearKacabBtn.classList.toggle("hidden", !(sub && sub.parafKacab));
+          }
+          const tabBParafHeading = document.getElementById("tab-b-paraf-heading");
+          if (tabBParafHeading && sub) {
+            tabBParafHeading.textContent =
+              "Kelengkapan Paraf Pengaju & " + getApproverRoleLabel(sub.cabang);
+          }
+          const kacabUploadLabel = document.getElementById("tab-b-upload-paraf-kacab-label");
+          if (kacabUploadLabel && sub) {
+            kacabUploadLabel.textContent =
+              "Unggah Paraf " + getApproverRoleLabel(sub.cabang) + " (Gambar)";
           }
           if (uploadPengajuInput) uploadPengajuInput.value = "";
           if (uploadKacabInput) uploadKacabInput.value = "";
@@ -7079,13 +7197,14 @@
             }
           }
 
-          // Ringkasan Kuota 9 Cabang + Locked Badge
+          // Ringkasan Kuota Semua Cabang + Locked Badge
           let lockedBranchesCount = 0;
           const summaryQuotaEl = document.getElementById("admin-summary-quota-list");
           if (summaryQuotaEl) {
             summaryQuotaEl.innerHTML = BRANCHES.map((branch) => {
               const count = getActiveQuotaCount(branch, all, cycles);
-              const lockState = getBranchLockState(count, Boolean(locks[branch]));
+              const hasLimit = hasBranchQuotaLimit(branch);
+              const lockState = getBranchLockState(count, Boolean(locks[branch]), branch);
               if (lockState.isLocked) lockedBranchesCount += 1;
               return (
                 '<div class="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs ' +
@@ -7097,9 +7216,7 @@
                 escapeHtml(branch) +
                 "</span>" +
                 '  <span class="font-mono font-bold shrink-0">' +
-                count +
-                "/" +
-                MAX_QUOTA +
+                (hasLimit ? count + "/" + MAX_QUOTA : count + " (Tanpa Batas)") +
                 "</span>" +
                 "</div>"
               );
@@ -7107,7 +7224,7 @@
           } else {
             BRANCHES.forEach((branch) => {
               const count = getActiveQuotaCount(branch, all, cycles);
-              if (getBranchLockState(count, Boolean(locks[branch])).isLocked) {
+              if (getBranchLockState(count, Boolean(locks[branch]), branch).isLocked) {
                 lockedBranchesCount += 1;
               }
             });
@@ -7123,7 +7240,7 @@
           // 1B. Monthly Report
           renderAdminMonthlyReport();
 
-          // 2. 9-Branch Quota Grid
+          // 2. Branch Quota Grid
           const lockClosedSvg =
             '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>' +
@@ -7143,20 +7260,25 @@
           const quotaGrid = document.getElementById("admin-quota-grid");
           quotaGrid.innerHTML = BRANCHES.map((branch) => {
             const count = getActiveQuotaCount(branch, all, cycles);
-            const lockState = getBranchLockState(count, Boolean(locks[branch]));
+            const hasLimit = hasBranchQuotaLimit(branch);
+            const lockState = getBranchLockState(count, Boolean(locks[branch]), branch);
             const isLocked = lockState.isLocked;
-            const pct = Math.min(100, Math.round((count / MAX_QUOTA) * 100));
+            const pct = hasLimit ? Math.min(100, Math.round((count / MAX_QUOTA) * 100)) : 100;
             const statusText = isLocked
               ? lockState.reason === "manual"
                 ? "Terkunci (Admin)"
                 : "Terkunci (10/10)"
-              : "Aktif";
+              : hasLimit
+                ? "Aktif"
+                : "Tanpa Batas";
             const statusCls = isLocked
               ? "text-rose-700 dark:text-rose-400"
               : "text-emerald-700 dark:text-emerald-400";
             const barCls = isLocked
               ? "bg-rose-600 dark:bg-rose-400"
-              : "bg-blue-600 dark:bg-sky-400";
+              : hasLimit
+                ? "bg-blue-600 dark:bg-sky-400"
+                : "bg-emerald-500 dark:bg-emerald-400";
             const lockBtnCls = isLocked
               ? "inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] lg:text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition-colors whitespace-nowrap dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
               : "inline-flex items-center justify-center gap-1 rounded-lg border border-amber-200 bg-amber-50/80 px-2 py-1.5 text-[11px] lg:text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors whitespace-nowrap dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300 dark:hover:bg-amber-900/45";
@@ -7189,9 +7311,7 @@
               '%"></div>' +
               "    </div>" +
               '    <span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-100 shrink-0">' +
-              count +
-              "/" +
-              MAX_QUOTA +
+              (hasLimit ? count + "/" + MAX_QUOTA : count + " Nota") +
               "</span>" +
               "  </div>" +
               '  <div class="mt-3 grid grid-cols-2 gap-2">' +
@@ -7230,7 +7350,8 @@
               const result = applyBranchLockToggle(
                 currentCycles[branch] || 1,
                 count,
-                Boolean(currentLocks[branch])
+                Boolean(currentLocks[branch]),
+                branch
               );
               currentCycles[branch] = result.nextCycle;
               currentLocks[branch] = result.nextManualLocked;
@@ -7346,7 +7467,9 @@
                 '    <div class="mt-1 text-[11px] text-slate-600 dark:text-slate-300">Pengaju: <span class="font-semibold">' +
                 escapeHtml(s.namaPengaju || "-") +
                 "</span></div>" +
-                '    <div class="text-[11px] text-slate-500 dark:text-slate-400">Kacab: <span class="font-semibold">' +
+                '    <div class="text-[11px] text-slate-500 dark:text-slate-400">' +
+                escapeHtml(getApproverRoleLabel(s.cabang)) +
+                ': <span class="font-semibold">' +
                 escapeHtml(s.namaKacab || "-") +
                 "</span></div>" +
                 "  </td>" +
