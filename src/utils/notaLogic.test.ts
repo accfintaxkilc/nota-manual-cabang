@@ -14,6 +14,8 @@ import {
   buildWhatsAppMessage,
   buildWhatsAppNotificationUrl,
   getActiveQuotaCount,
+  hasBranchQuotaLimit,
+  getApproverRoleLabel,
   isBranchQuotaLocked,
   getBranchLockState,
   applyBranchLockToggle,
@@ -25,6 +27,9 @@ import {
   extractRemoteRows,
   normalizeRemoteSubmission,
   mergeRemoteAndLocalSubmissions,
+  isValidImageSource,
+  resolveProofImageSrc,
+  buildSheetsSafeSubmission,
   isAllowedImageFile,
   removeSubmissionById,
   MIN_PREVIEW_ZOOM,
@@ -37,11 +42,15 @@ import {
   getAvailableReportYears,
   getMonthlyReportSummary,
   buildMonthlyReportCsv,
+  computeReceiptPageDimensionsMm,
   type NotaSubmission,
 } from './notaLogic';
 
-test('branch codes map all 9 required branches accurately', () => {
-  assert.equal(BRANCHES.length, 9);
+test('branch codes map all 10 required branches accurately with Pare first', () => {
+  assert.equal(BRANCHES.length, 10);
+  assert.equal(BRANCHES[0], 'Pare');
+  assert.equal(BRANCHES[1], 'Bogor');
+  assert.equal(BRANCH_CODES.Pare, 'PAR');
   assert.equal(BRANCH_CODES.Bogor, 'BGR');
   assert.equal(BRANCH_CODES.Yogya, 'YGY');
   assert.equal(BRANCH_CODES.Lampung, 'LPG');
@@ -275,7 +284,9 @@ test('monthly report helpers aggregate branch counts, totals, shares, and empty 
   assert.equal(novAll.totalNominal, 1000000);
   assert.equal(novAll.approvedNominal, 535000);
   assert.equal(novAll.pendingNominal, 465000);
-  assert.equal(novAll.branchBreakdown.length, 9);
+  assert.equal(novAll.branchBreakdown.length, 10);
+  assert.equal(novAll.branchBreakdown[0].cabang, 'Pare');
+  assert.equal(novAll.branchBreakdown[1].cabang, 'Bogor');
 
   const bogorRow = novAll.branchBreakdown.find((b) => b.cabang === 'Bogor');
   assert.ok(bogorRow);
@@ -422,3 +433,332 @@ test('remote submission extraction, normalization, and merge preserve deleted ti
   assert.equal(merged[0].parafPengaju, 'data:image/png;base64,LOCALPARAF');
   assert.equal(merged[0].parafSyncPending, true);
 });
+
+test('isValidImageSource and buildSheetsSafeSubmission guard against broken images and >50k cell overflow', () => {
+  assert.equal(isValidImageSource('data:image/png;base64,AAA'), true);
+  assert.equal(isValidImageSource('/assets/aistudio/logo_notman-removebg-preview_018c3618.png'), true);
+  assert.equal(isValidImageSource('https://example.com/a.png'), true);
+  assert.equal(isValidImageSource(''), false);
+  assert.equal(isValidImageSource('undefined'), false);
+  assert.equal(isValidImageSource('Belum ada paraf'), false);
+
+  const hugeBase64 = 'data:image/jpeg;base64,' + 'A'.repeat(50000);
+  const sub = makeSubmission({
+    id: 'big-1',
+    parafPengaju: hugeBase64,
+    parafKacab: 'data:image/png;base64,SMALL',
+    items: [
+      {
+        id: 'i1',
+        namaItem: 'Spanduk',
+        qty: 1,
+        hargaSatuan: 100000,
+        total: 100000,
+        buktiNama: 'spanduk.jpg',
+        buktiType: 'image/jpeg',
+        buktiBase64: hugeBase64,
+      },
+    ],
+  });
+  const safe = buildSheetsSafeSubmission(sub, 45000);
+  assert.equal(safe.parafPengaju, null);
+  assert.equal(safe.parafKacab, 'data:image/png;base64,SMALL');
+  assert.equal(safe.items[0].buktiNama, 'spanduk.jpg');
+  assert.equal(safe.items[0].buktiBase64, '');
+  assert.equal(sub.items[0].buktiBase64, hugeBase64);
+});
+
+test('computeReceiptPageDimensionsMm computes exact 80mm receipt width and dynamic height', () => {
+  const normal = computeReceiptPageDimensionsMm(520);
+  assert.equal(normal.pageWidthMm, 80);
+  assert.equal(normal.marginMm, 2);
+  assert.equal(normal.contentWidthMm, 76);
+  // 520px * 25.4 / 96 = 137.58mm + 4mm margins + 6mm buffer = 148mm
+  assert.equal(normal.pageHeightMm, 148);
+
+  const tiny = computeReceiptPageDimensionsMm(100);
+  assert.equal(tiny.pageHeightMm, 110);
+
+  const invalid = computeReceiptPageDimensionsMm(NaN);
+  assert.equal(invalid.pageWidthMm, 80);
+  assert.ok(invalid.pageHeightMm >= 110);
+});
+
+test('resolveProofImageSrc converts Google Drive links to direct thumbnail URLs', () => {
+  assert.equal(
+    resolveProofImageSrc('https://drive.google.com/file/d/1AbCdEfG_123/view?usp=sharing'),
+    'https://drive.google.com/thumbnail?id=1AbCdEfG_123&sz=w1600'
+  );
+  assert.equal(
+    resolveProofImageSrc('https://drive.google.com/uc?export=view&id=9XyZ_77'),
+    'https://drive.google.com/thumbnail?id=9XyZ_77&sz=w1600'
+  );
+  assert.equal(
+    resolveProofImageSrc('data:image/jpeg;base64,ABC'),
+    'data:image/jpeg;base64,ABC'
+  );
+});
+
+test('mergeRemoteAndLocalSubmissions preserves local item buktiBase64 when remote strips it', () => {
+  const localSub = makeSubmission({
+    id: 'local-proof-1',
+    ticketNumber: 'YGY-261207-002',
+    cabang: 'Yogya',
+    syncStatus: 'synced',
+    items: [
+      {
+        id: 'item-1',
+        namaItem: 'Sampah bulanan Desember',
+        qty: 1,
+        hargaSatuan: 50000,
+        total: 50000,
+        buktiNama: 'struk.jpg',
+        buktiType: 'image/jpeg',
+        buktiBase64: 'data:image/jpeg;base64,LOCAL_PROOF_DATA',
+      },
+    ],
+  });
+
+  const remoteRows = [
+    {
+      id: 'local-proof-1',
+      ticketNumber: 'YGY-261207-002',
+      cabang: 'Yogya',
+      status: 'Disetujui',
+      nomorNotaManual: 'KILC/YOGYA/NotMan/2026/DES/001',
+      items: JSON.stringify([
+        {
+          id: 'item-1',
+          namaItem: 'Sampah bulanan Desember',
+          qty: 1,
+          hargaSatuan: 50000,
+          total: 50000,
+          buktiNama: 'struk.jpg',
+          buktiType: 'image/jpeg',
+          buktiBase64: '',
+        },
+      ]),
+    },
+  ];
+
+  const merged = mergeRemoteAndLocalSubmissions([localSub], remoteRows, []);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].status, 'Disetujui');
+  assert.equal(merged[0].items[0].buktiBase64, 'data:image/jpeg;base64,LOCAL_PROOF_DATA');
+});
+
+test('buildSheetsSafeSubmission keeps smaller item proofs when dropping oversized item', () => {
+  const sub = makeSubmission({
+    items: [
+      {
+        id: 'small-1',
+        namaItem: 'Item Kecil',
+        qty: 1,
+        hargaSatuan: 10000,
+        total: 10000,
+        buktiNama: 'kecil.jpg',
+        buktiType: 'image/jpeg',
+        buktiBase64: 'data:image/jpeg;base64,SMALL',
+      },
+      {
+        id: 'big-2',
+        namaItem: 'Item Besar',
+        qty: 1,
+        hargaSatuan: 20000,
+        total: 20000,
+        buktiNama: 'besar.jpg',
+        buktiType: 'image/jpeg',
+        buktiBase64: 'data:image/jpeg;base64,' + 'B'.repeat(46000),
+      },
+    ],
+  });
+
+  const safe = buildSheetsSafeSubmission(sub, 45000);
+  assert.equal(safe.items[0].buktiBase64, 'data:image/jpeg;base64,SMALL');
+  assert.equal(safe.items[1].buktiBase64, '');
+});
+
+test('Pare branch has Atasan Langsung label and no maximum submission quota limit', () => {
+  assert.equal(getApproverRoleLabel('Pare'), 'Atasan Langsung');
+  assert.equal(getApproverRoleLabel('Bogor'), 'Kacab');
+  assert.equal(hasBranchQuotaLimit('Pare'), false);
+  assert.equal(hasBranchQuotaLimit('Bogor'), true);
+
+  assert.equal(isBranchQuotaLocked(25, 'Pare'), false);
+  assert.deepEqual(getBranchLockState(25, false, 'Pare'), { isLocked: false, reason: 'none' });
+  assert.deepEqual(getBranchLockState(25, true, 'Pare'), { isLocked: true, reason: 'manual' });
+  assert.deepEqual(applyBranchLockToggle(1, 25, true, 'Pare'), {
+    nextCycle: 1,
+    nextManualLocked: false,
+  });
+
+  const pareTicket = generateTicketNumber('Pare', new Date(2026, 11, 10, 9, 0, 0), []);
+  assert.equal(pareTicket.ticketNumber, 'PAR-261210-001');
+  const pareNota = generateManualNotaNumber('Pare', new Date(2026, 11, 10, 9, 0, 0), []);
+  assert.equal(pareNota.nomorNotaManual, 'KILC/PARE/NotMan/2026/DES/001');
+});
+
+test('generateTicketNumber skips highest sequence from ticketNumber even if branchSeq is stale', () => {
+  const date = new Date(2026, 11, 7, 10, 0, 0);
+  const existing = [
+    { branchSeq: 1, cabang: 'Bogor' as const, ticketNumber: 'BGR-261207-001' },
+    { branchSeq: 1, cabang: 'Bogor' as const, ticketNumber: 'BGR-261207-002' },
+    { branchSeq: 3, cabang: 'Bogor' as const, ticketNumber: 'BGR-261207-003' },
+  ];
+  const next = generateTicketNumber('Bogor', date, existing);
+  assert.equal(next.branchSeq, 4);
+  assert.equal(next.ticketNumber, 'BGR-261207-004');
+});
+
+test('mergeRemoteAndLocalSubmissions preserves both submissions and isolates proofs when ticketNumber collides across different pengaju', () => {
+  const remoteRows = [
+    {
+      id: 'nota-bogor-002-haekal',
+      ticketNumber: 'BGR-261207-002',
+      cabang: 'Bogor',
+      branchSeq: 2,
+      namaPengaju: 'Haekal',
+      namaKacab: 'Kholifatu',
+      status: 'Perlu Diperiksa',
+      items: JSON.stringify([
+        {
+          id: 'item-h1',
+          namaItem: 'Paket Mentai',
+          qty: 2,
+          hargaSatuan: 11000,
+          total: 22000,
+          buktiNama: 'haekal.jpg',
+          buktiUrl: 'https://drive.google.com/file/d/HAEKAL_FILE/view',
+        },
+      ]),
+    },
+    {
+      id: 'nota-bogor-002-dina',
+      ticketNumber: 'BGR-261207-002',
+      cabang: 'Bogor',
+      branchSeq: 2,
+      namaPengaju: 'Dina',
+      namaKacab: 'Kholifatu',
+      status: 'Disetujui',
+      nomorNotaManual: 'KILC/BOGOR/NotMan/2026/DES/002',
+      items: JSON.stringify([
+        {
+          id: 'item-d1',
+          namaItem: 'Bensin Operasional',
+          qty: 1,
+          hargaSatuan: 50000,
+          total: 50000,
+          buktiNama: 'dina.jpg',
+          buktiUrl: 'https://drive.google.com/file/d/DINA_FILE/view',
+        },
+      ]),
+    },
+  ];
+
+  // Even when a local pending submission shares BGR-261207-003 with another remote pengaju, both survive without proof bleeding
+  const localPending = makeSubmission({
+    id: 'nota-bogor-003-local',
+    ticketNumber: 'BGR-261207-003',
+    cabang: 'Bogor',
+    branchSeq: 3,
+    namaPengaju: 'Rina Lokal',
+    syncStatus: 'local_only',
+    items: [
+      {
+        id: 'item-r1',
+        namaItem: 'Fotokopi',
+        qty: 1,
+        hargaSatuan: 15000,
+        total: 15000,
+        buktiNama: 'rina.jpg',
+        buktiType: 'image/jpeg',
+        buktiBase64: 'data:image/jpeg;base64,RINA_LOCAL_PROOF',
+      },
+    ],
+  });
+
+  const remoteDuplicate003WithoutId = {
+    ticketNumber: 'BGR-261207-003',
+    cabang: 'Bogor',
+    branchSeq: 3,
+    namaPengaju: 'Siti Sheet',
+    status: 'Perlu Diperiksa',
+    items: JSON.stringify([
+      {
+        id: 'item-s1',
+        namaItem: 'Air Galon',
+        qty: 2,
+        hargaSatuan: 20000,
+        total: 40000,
+        buktiNama: 'siti.jpg',
+        buktiUrl: 'https://drive.google.com/file/d/SITI_FILE/view',
+      },
+    ]),
+  };
+
+  const merged = mergeRemoteAndLocalSubmissions(
+    [localPending],
+    [...remoteRows, remoteDuplicate003WithoutId],
+    [],
+    []
+  );
+
+  assert.equal(merged.length, 4);
+
+  const haekal = merged.find((s) => s.namaPengaju === 'Haekal');
+  const dina = merged.find((s) => s.namaPengaju === 'Dina');
+  const rina = merged.find((s) => s.namaPengaju === 'Rina Lokal');
+  const siti = merged.find((s) => s.namaPengaju === 'Siti Sheet');
+
+  assert.ok(haekal && dina && rina && siti);
+  assert.equal(haekal.items[0].buktiUrl, 'https://drive.google.com/file/d/HAEKAL_FILE/view');
+  assert.equal(dina.items[0].buktiUrl, 'https://drive.google.com/file/d/DINA_FILE/view');
+  assert.equal(rina.items[0].buktiBase64, 'data:image/jpeg;base64,RINA_LOCAL_PROOF');
+  assert.equal(siti.items[0].buktiUrl, 'https://drive.google.com/file/d/SITI_FILE/view');
+
+  // Deleting only Haekal by id preserves Dina even though both share BGR-261207-002
+  const afterDeleteHaekal = mergeRemoteAndLocalSubmissions(
+    [],
+    remoteRows,
+    [],
+    ['nota-bogor-002-haekal']
+  );
+  assert.equal(afterDeleteHaekal.length, 1);
+  assert.equal(afterDeleteHaekal[0].namaPengaju, 'Dina');
+});
+
+test('markSubmissionSyncedInList updates reassigned ticketNumber and Drive proof URLs by submission id', () => {
+  const sub = makeSubmission({
+    id: 'nota-race-1',
+    ticketNumber: 'BGR-261217-002',
+    branchSeq: 2,
+    syncStatus: 'local_only',
+    items: [
+      {
+        id: 'item-1',
+        namaItem: 'Spidol',
+        qty: 1,
+        hargaSatuan: 12000,
+        total: 12000,
+        buktiNama: 'spidol.jpg',
+        buktiType: 'image/jpeg',
+        buktiBase64: 'data:image/jpeg;base64,SPIDOL',
+      },
+    ],
+  });
+
+  const updated = markSubmissionSyncedInList([sub], 'nota-race-1', '2026-12-17T08:00:00.000Z', {
+    ticketNumber: 'BGR-261217-003',
+    branchSeq: 3,
+    items: [{ id: 'item-1', buktiUrl: 'https://drive.google.com/file/d/SPIDOL_DRIVE/view' }],
+  });
+
+  assert.equal(updated[0].ticketNumber, 'BGR-261217-003');
+  assert.equal(updated[0].branchSeq, 3);
+  assert.equal(updated[0].syncStatus, 'synced');
+  assert.equal(updated[0].items[0].buktiUrl, 'https://drive.google.com/file/d/SPIDOL_DRIVE/view');
+});
+
+
+
+

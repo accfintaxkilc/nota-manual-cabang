@@ -3208,6 +3208,11 @@
                 role="alert"
                 class="hidden mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
               ></div>
+
+              <div
+                id="tab-b-duplicate-picker"
+                class="hidden mt-4 rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/70"
+              ></div>
             </div>
 
             <!-- Empty Lookup State -->
@@ -4124,6 +4129,7 @@
         const STORAGE_QUOTA_KEY = "nota_manual_quota_cycles_v1";
         const STORAGE_BRANCH_LOCK_KEY = "nota_manual_branch_locks_v1";
         const STORAGE_DELETED_TICKETS_KEY = "nota_manual_deleted_tickets_v1";
+        const STORAGE_DELETED_IDS_KEY = "nota_manual_deleted_ids_v1";
         const STORAGE_SEEDED_KEY = "nota_manual_seeded_v1";
         const STORAGE_THEME_KEY = "nota_manual_theme_v1";
         let activeAdminTab = "ringkasan";
@@ -4195,6 +4201,7 @@
         let formParafPengaju = null;
         let formParafKacab = null;
         let activeTicketForPrint = null;
+        let activeSubmissionIdForPrint = null;
         let lastPrintedSubmission = null;
         let previewZoomLevel = 1;
         let cachedInternalLogoDataUrl = null;
@@ -4203,6 +4210,7 @@
         let adminUnlocked = false;
         let isBackgroundSyncRunning = false;
         let backgroundSyncTimerId = null;
+        let lastPublicSyncAtMs = 0;
         const inFlightSyncKeys = new Set();
 
         // ------------------ Pure Logic Helpers ------------------
@@ -4303,14 +4311,37 @@
 
         function generateTicketNumber(cabang, date, allSubmissions) {
           const code = BRANCH_CODES[cabang] || "CAB";
+          const datePart = formatYYMMDD(date);
           const branchItems = allSubmissions.filter((s) => s.cabang === cabang);
-          const maxSeq = branchItems.reduce(
-            (max, s) => (s.branchSeq > max ? s.branchSeq : max),
-            0
-          );
-          const nextSeq = maxSeq + 1;
+          const usedTickets = new Set();
+          let maxSeq = 0;
+
+          for (let i = 0; i < branchItems.length; i++) {
+            const item = branchItems[i];
+            const seqVal = Number(item && item.branchSeq) || 0;
+            if (seqVal > maxSeq) maxSeq = seqVal;
+            const ticket = String((item && item.ticketNumber) || "").trim().toUpperCase();
+            if (ticket) {
+              usedTickets.add(ticket);
+              const match = new RegExp("^" + code + "-\\d{6}-(\\d+)$").exec(ticket);
+              if (match) {
+                const parsedSeq = parseInt(match[1], 10);
+                if (Number.isFinite(parsedSeq) && parsedSeq > maxSeq) {
+                  maxSeq = parsedSeq;
+                }
+              }
+            }
+          }
+
+          let nextSeq = maxSeq + 1;
+          let candidate = code + "-" + datePart + "-" + pad3(nextSeq);
+          while (usedTickets.has(candidate)) {
+            nextSeq += 1;
+            candidate = code + "-" + datePart + "-" + pad3(nextSeq);
+          }
+
           return {
-            ticketNumber: code + "-" + formatYYMMDD(date) + "-" + pad3(nextSeq),
+            ticketNumber: candidate,
             branchSeq: nextSeq,
           };
         }
@@ -4464,6 +4495,26 @@
           }
         }
 
+        function getDeletedIds() {
+          try {
+            const raw = localStorage.getItem(STORAGE_DELETED_IDS_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        }
+
+        function addDeletedId(id) {
+          const normalized = String(id || "").trim();
+          if (!normalized) return;
+          const current = getDeletedIds();
+          if (!current.includes(normalized)) {
+            current.push(normalized);
+            localStorage.setItem(STORAGE_DELETED_IDS_KEY, JSON.stringify(current));
+          }
+        }
+
         function getActiveQuotaCount(cabang, submissions, cycles) {
           const cycle = cycles[cabang] || 1;
           return submissions.filter((s) => s.cabang === cabang && s.quotaCycle === cycle).length;
@@ -4600,10 +4651,12 @@
           }
         }
 
-        async function fetchFromAppsScript(params) {
+        async function fetchFromAppsScript(params, fetchOpts) {
           if (!isAppsScriptConfigured()) {
             return { ok: false, mode: "local", data: null };
           }
+          const opts = fetchOpts || {};
+          const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 7000;
           let controller = null;
           let timeoutId = null;
           try {
@@ -4618,7 +4671,7 @@
             }
             if (typeof AbortController !== "undefined") {
               controller = new AbortController();
-              timeoutId = window.setTimeout(() => controller.abort(), 7000);
+              timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
             }
             // Request GET tanpa custom header agar tidak memicu CORS preflight
             const res = await fetch(url.toString(), {
@@ -4737,32 +4790,110 @@
           };
         }
 
-        function mergeRemoteAndLocalSubmissions(localList, remoteRows, deletedTickets) {
+        function hasExplicitSubmissionId(id) {
+          const s = String(id || "").trim();
+          return Boolean(s && s.indexOf("remote-") !== 0 && s.indexOf("sheet-") !== 0);
+        }
+
+        function mergeRemoteAndLocalSubmissions(localList, remoteRows, deletedTickets, deletedIds) {
           const deletedSet = new Set(
             (deletedTickets || []).map((t) => String(t || "").trim().toUpperCase())
           );
-          const byTicket = new Map();
+          const deletedIdSet = new Set(
+            (deletedIds || []).map((id) => String(id || "").trim()).filter(Boolean)
+          );
+          const byId = new Map();
           const order = [];
+          const claimedIds = new Set();
 
           for (let i = 0; i < localList.length; i++) {
             const local = localList[i];
             if (!local || !local.ticketNumber) continue;
-            const key = local.ticketNumber.trim().toUpperCase();
-            byTicket.set(key, local);
-            order.push(key);
+            const localId =
+              String(local.id || "").trim() ||
+              "local-" + (i + 1) + "-" + local.ticketNumber.trim().toUpperCase();
+            const normalizedLocal =
+              local.id === localId ? local : Object.assign({}, local, { id: localId });
+            if (!byId.has(localId)) {
+              byId.set(localId, normalizedLocal);
+              order.push(localId);
+            }
           }
 
           for (let j = 0; j < remoteRows.length; j++) {
             const remote = normalizeRemoteSubmission(remoteRows[j]);
             if (!remote) continue;
-            const key = remote.ticketNumber.trim().toUpperCase();
-            if (deletedSet.has(key)) continue;
+            const ticketKey = remote.ticketNumber.trim().toUpperCase();
+            if (deletedIdSet.has(remote.id) || deletedSet.has(ticketKey)) continue;
 
-            const existing = byTicket.get(key);
-            if (!existing) {
-              byTicket.set(key, remote);
-              order.unshift(key);
+            const remoteExplicitId = hasExplicitSubmissionId(remote.id);
+            const remotePengaju = String(remote.namaPengaju || "").trim().toLowerCase();
+            let matchedId = null;
+
+            if (remoteExplicitId) {
+              if (byId.has(remote.id) && !claimedIds.has(remote.id)) {
+                matchedId = remote.id;
+              } else if (!byId.has(remote.id)) {
+                for (let k = 0; k < order.length; k++) {
+                  const candidateId = order[k];
+                  if (claimedIds.has(candidateId) || hasExplicitSubmissionId(candidateId)) continue;
+                  const candidate = byId.get(candidateId);
+                  if (!candidate || candidate.ticketNumber.trim().toUpperCase() !== ticketKey) continue;
+                  const candPengaju = String(candidate.namaPengaju || "").trim().toLowerCase();
+                  if (remotePengaju && candPengaju && remotePengaju !== candPengaju) continue;
+                  matchedId = candidateId;
+                  break;
+                }
+              }
             } else {
+              const candidates = [];
+              for (let k = 0; k < order.length; k++) {
+                const candidateId = order[k];
+                if (claimedIds.has(candidateId)) continue;
+                const candidate = byId.get(candidateId);
+                if (!candidate || candidate.ticketNumber.trim().toUpperCase() !== ticketKey) continue;
+                const candPengaju = String(candidate.namaPengaju || "").trim().toLowerCase();
+                if (
+                  candidate.syncStatus === "local_only" &&
+                  candPengaju &&
+                  remotePengaju &&
+                  candPengaju !== remotePengaju
+                ) {
+                  continue;
+                }
+                candidates.push(candidateId);
+              }
+              if (candidates.length > 0) {
+                const samePengajuMatch = remotePengaju
+                  ? candidates.find((cid) => {
+                      const cand = byId.get(cid);
+                      return (
+                        cand && String(cand.namaPengaju || "").trim().toLowerCase() === remotePengaju
+                      );
+                    })
+                  : null;
+                matchedId =
+                  samePengajuMatch ||
+                  (candidates.indexOf(remote.id) !== -1 ? remote.id : candidates[0]);
+              }
+            }
+
+            if (!matchedId) {
+              let uniqueId = remote.id;
+              let dupCounter = j + 1;
+              while (byId.has(uniqueId) || claimedIds.has(uniqueId)) {
+                uniqueId = remote.id + "-dup-" + dupCounter;
+                dupCounter += 1;
+              }
+              byId.set(
+                uniqueId,
+                uniqueId === remote.id ? remote : Object.assign({}, remote, { id: uniqueId })
+              );
+              order.unshift(uniqueId);
+              claimedIds.add(uniqueId);
+            } else {
+              const existing = byId.get(matchedId);
+              claimedIds.add(matchedId);
               const keepLocalPending =
                 existing.syncStatus === "local_only" ||
                 existing.approvalSyncPending === true ||
@@ -4771,9 +4902,17 @@
               const mergedItems =
                 remote.items.length > 0
                   ? remote.items.map((rItem, idx) => {
+                      const localItems = existing.items || [];
                       const localMatch =
-                        (existing.items || []).find((lItem) => lItem.id && lItem.id === rItem.id) ||
-                        (existing.items || [])[idx];
+                        localItems.find((lItem) => lItem.id && lItem.id === rItem.id) ||
+                        localItems.find(
+                          (lItem) =>
+                            lItem.namaItem &&
+                            rItem.namaItem &&
+                            lItem.namaItem.trim().toLowerCase() ===
+                              rItem.namaItem.trim().toLowerCase()
+                        ) ||
+                        (localItems.length === remote.items.length ? localItems[idx] : null);
                       if (!localMatch) return rItem;
                       const hasRemoteProof = Boolean(rItem.buktiUrl || rItem.buktiBase64);
                       if (hasRemoteProof) return rItem;
@@ -4786,8 +4925,8 @@
                     })
                   : existing.items;
 
-              byTicket.set(
-                key,
+              byId.set(
+                matchedId,
                 Object.assign({}, remote, {
                   id: existing.id || remote.id,
                   items: mergedItems,
@@ -4819,21 +4958,23 @@
             }
           }
 
-          return order.map((k) => byTicket.get(k)).filter(Boolean);
+          return order.map((id) => byId.get(id)).filter(Boolean);
         }
 
         async function syncSubmissionsFromAppsScript(params, options) {
           const opts = options || {};
-          const res = await fetchFromAppsScript(params);
+          const res = await fetchFromAppsScript(params, { timeoutMs: opts.timeoutMs });
           if (!res.ok || !res.data) return false;
           const rows = extractRemoteRows(res.data);
           if (rows.length === 0) return false;
           const merged = mergeRemoteAndLocalSubmissions(
             getSubmissions(),
             rows,
-            opts.ignoreDeleted ? [] : getDeletedTickets()
+            opts.ignoreDeleted ? [] : getDeletedTickets(),
+            opts.ignoreDeleted ? [] : getDeletedIds()
           );
           saveSubmissions(merged);
+          lastPublicSyncAtMs = Date.now();
           return true;
         }
 
@@ -4860,7 +5001,14 @@
           return queue;
         }
 
-        function markSubmissionSyncedInList(submissions, targetId, syncedAtIso, serverItems) {
+        function markSubmissionSyncedInList(submissions, targetId, syncedAtIso, serverSyncMeta) {
+          const meta = Array.isArray(serverSyncMeta)
+            ? { items: serverSyncMeta }
+            : serverSyncMeta && typeof serverSyncMeta === "object"
+              ? serverSyncMeta
+              : {};
+          const serverItems = meta.items;
+
           return submissions.map((sub) => {
             if (!sub || sub.id !== targetId) return sub;
             let nextItems = sub.items;
@@ -4876,7 +5024,19 @@
                 return localIt;
               });
             }
+            const nextTicket = meta.ticketNumber
+              ? String(meta.ticketNumber).trim()
+              : sub.ticketNumber;
+            const nextSeq =
+              typeof meta.branchSeq === "number" &&
+              Number.isFinite(meta.branchSeq) &&
+              meta.branchSeq >= 1
+                ? meta.branchSeq
+                : sub.branchSeq;
+
             return Object.assign({}, sub, {
+              ticketNumber: nextTicket || sub.ticketNumber,
+              branchSeq: nextSeq,
               items: nextItems,
               syncStatus: "synced",
               approvalSyncPending: false,
@@ -4925,6 +5085,7 @@
                     action: "approve_nota",
                     sheetName: sub.cabang,
                     cabang: sub.cabang,
+                    id: sub.id,
                     ticketNumber: sub.ticketNumber,
                     status: "Disetujui",
                     approvedAtIso: sub.approvedAtIso,
@@ -4937,6 +5098,7 @@
                     action: "upload_paraf",
                     sheetName: sub.cabang,
                     cabang: sub.cabang,
+                    id: sub.id,
                     ticketNumber: sub.ticketNumber,
                     parafPengaju: safeSub.parafPengaju,
                     parafKacab: safeSub.parafKacab,
@@ -4953,7 +5115,11 @@
                     latestList,
                     sub.id,
                     new Date().toISOString(),
-                    res.data && res.data.items
+                    {
+                      ticketNumber: res.data && res.data.ticketNumber,
+                      branchSeq: res.data && res.data.branchSeq,
+                      items: res.data && res.data.items,
+                    }
                   );
                   saveSubmissions(updatedList);
                   syncedCount += 1;
@@ -6135,6 +6301,20 @@
           document.getElementById("branch-select").addEventListener("change", () => {
             showFormError("");
             updateBranchQuotaView();
+            if (
+              isAppsScriptConfigured() &&
+              typeof navigator !== "undefined" &&
+              navigator.onLine !== false &&
+              Date.now() - lastPublicSyncAtMs > 5000
+            ) {
+              void syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 4000 }).then(
+                (synced) => {
+                  if (synced && activeAppMode === "public" && activePublicTab === "tab-a") {
+                    updateBranchQuotaView();
+                  }
+                }
+              );
+            }
           });
 
           document.getElementById("add-item-btn").addEventListener("click", () => {
@@ -6278,8 +6458,21 @@
             submitBtn.disabled = true;
             submitBtn.textContent = "Menyimpan Pengajuan...";
 
+            if (isAppsScriptConfigured() && typeof navigator !== "undefined" && navigator.onLine !== false) {
+              await syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 2200 });
+            }
+
+            const latestSubmissions = getSubmissions();
+            const latestActiveCount = getActiveQuotaCount(cabang, latestSubmissions, cycles);
+            if (getBranchLockState(latestActiveCount, Boolean(locks[cabang]), cabang).isLocked) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Kirim Pengajuan Nota";
+              updateBranchQuotaView();
+              return;
+            }
+
             const now = new Date();
-            const ticketInfo = generateTicketNumber(cabang, now, submissions);
+            const ticketInfo = generateTicketNumber(cabang, now, latestSubmissions);
             const grandTotal = formItems.reduce((sum, it) => sum + it.total, 0);
 
             const newRecord = {
@@ -6319,7 +6512,7 @@
               lastSyncedAtIso: null,
             };
 
-            const nextList = [newRecord, ...submissions];
+            const nextList = [newRecord, ...latestSubmissions];
             const saved = saveSubmissions(nextList);
             if (!saved) {
               submitBtn.disabled = false;
@@ -6354,33 +6547,62 @@
               : "Data tersimpan di penyimpanan lokal browser (siap disinkronkan saat URL Apps Script diisi).";
 
             if (isOnlineConfigured) {
-              const targetTicket = newRecord.ticketNumber;
+              const targetSubId = newRecord.id;
               const submitSyncKey = "submit_nota:" + newRecord.id;
               inFlightSyncKeys.add(submitSyncKey);
               void prepareSubmissionForSheetsAsync(newRecord, 43500)
                 .then((preparedSub) => postToAppsScript(buildSubmitNotaPayload(newRecord, preparedSub)))
                 .then((syncRes) => {
+                  const isViewingThisConfirm =
+                    activeSubmissionIdForPrint === targetSubId &&
+                    !document.getElementById("submission-success-card").classList.contains("hidden");
                   if (syncRes.ok && syncRes.mode === "online") {
+                    const serverTicket =
+                      syncRes.data && syncRes.data.ticketNumber
+                        ? String(syncRes.data.ticketNumber).trim()
+                        : newRecord.ticketNumber;
+                    const serverSeq =
+                      syncRes.data && typeof syncRes.data.branchSeq === "number"
+                        ? syncRes.data.branchSeq
+                        : newRecord.branchSeq;
                     const updatedList = markSubmissionSyncedInList(
                       getSubmissions(),
                       newRecord.id,
                       new Date().toISOString(),
-                      syncRes.data && syncRes.data.items
+                      {
+                        ticketNumber: serverTicket,
+                        branchSeq: serverSeq,
+                        items: syncRes.data && syncRes.data.items,
+                      }
                     );
                     saveSubmissions(updatedList);
-                    const currentConfirmTicket =
-                      document.getElementById("confirm-ticket-number").textContent.trim();
-                    if (currentConfirmTicket === targetTicket) {
+                    if (serverTicket && serverTicket !== newRecord.ticketNumber) {
+                      if (activeSubmissionIdForPrint === targetSubId) {
+                        activeTicketForPrint = serverTicket;
+                      }
+                      if (isViewingThisConfirm) {
+                        document.getElementById("confirm-ticket-number").textContent = serverTicket;
+                        const updatedWa = buildWhatsAppMessage(
+                          newRecord.namaPengaju,
+                          serverTicket,
+                          newRecord.cabang
+                        );
+                        document.getElementById("confirm-wa-preview").textContent = updatedWa;
+                        document
+                          .getElementById("confirm-wa-send-link")
+                          .setAttribute(
+                            "href",
+                            buildWhatsAppUrl(newRecord.namaPengaju, serverTicket, newRecord.cabang)
+                          );
+                      }
+                    }
+                    if (isViewingThisConfirm) {
                       syncNoteEl.textContent =
                         "Data telah dibackup ke Google Sheets cabang " + newRecord.cabang + ".";
                     }
-                  } else {
-                    const currentConfirmTicket =
-                      document.getElementById("confirm-ticket-number").textContent.trim();
-                    if (currentConfirmTicket === targetTicket) {
-                      syncNoteEl.textContent =
-                        "Data tersimpan lokal (sinkronisasi ulang ke Google Sheets berjalan otomatis).";
-                    }
+                  } else if (isViewingThisConfirm) {
+                    syncNoteEl.textContent =
+                      "Data tersimpan lokal (sinkronisasi ulang ke Google Sheets berjalan otomatis).";
                   }
                 })
                 .finally(() => {
@@ -6425,6 +6647,7 @@
               : "Total pengisian aktif Cabang " + cabang + ": " + newActiveCount + " (tanpa batas maksimal)";
 
             activeTicketForPrint = newRecord.ticketNumber;
+            activeSubmissionIdForPrint = newRecord.id;
             resetSubmissionFormFields();
           });
 
@@ -6506,6 +6729,7 @@
 
         function renderTabBMatchedSubmission(sub) {
           activeTicketForPrint = sub.ticketNumber;
+          activeSubmissionIdForPrint = sub.id;
           document.getElementById("tab-b-empty-state").classList.add("hidden");
           document.getElementById("tab-b-result-container").classList.remove("hidden");
 
@@ -6530,12 +6754,25 @@
             buildPrintableNotaHtml(sub);
         }
 
-        async function updateTicketParaf(role, dataUrl) {
-          if (!activeTicketForPrint) return;
+        function findActiveTabBSubmission() {
           const list = getSubmissions();
-          const idx = list.findIndex(
-            (s) => s.ticketNumber.toUpperCase() === activeTicketForPrint.toUpperCase()
-          );
+          if (activeSubmissionIdForPrint) {
+            const byIdMatch = list.find((s) => s.id === activeSubmissionIdForPrint);
+            if (byIdMatch) return byIdMatch;
+          }
+          if (activeTicketForPrint) {
+            return list.find(
+              (s) => s.ticketNumber.toUpperCase() === activeTicketForPrint.toUpperCase()
+            );
+          }
+          return null;
+        }
+
+        async function updateTicketParaf(role, dataUrl) {
+          const activeSub = findActiveTabBSubmission();
+          if (!activeSub) return;
+          const list = getSubmissions();
+          const idx = list.findIndex((s) => s.id === activeSub.id);
           if (idx === -1) return;
 
           if (role === "pengaju") {
@@ -6558,6 +6795,7 @@
             action: "upload_paraf",
             sheetName: targetSub.cabang,
             cabang: targetSub.cabang,
+            id: targetSub.id,
             ticketNumber: targetSub.ticketNumber,
             parafPengaju: safeParafSub.parafPengaju,
             parafKacab: safeParafSub.parafKacab,
@@ -6579,14 +6817,69 @@
           }
         }
 
-        async function lookupTicketAndRender(rawTicket) {
+        function renderTabBDuplicatePicker(matches, selectedId) {
+          const pickerEl = document.getElementById("tab-b-duplicate-picker");
+          if (!pickerEl) return;
+          if (!Array.isArray(matches) || matches.length <= 1) {
+            pickerEl.innerHTML = "";
+            pickerEl.classList.add("hidden");
+            return;
+          }
+
+          pickerEl.innerHTML =
+            '<p class="text-xs font-bold text-slate-800 dark:text-slate-100">' +
+            "Ditemukan " +
+            matches.length +
+            " pengajuan dengan nomor tiket ini. Pilih sesuai Nama Pengaju:" +
+            "</p>" +
+            '<div class="mt-2 flex flex-wrap gap-2">' +
+            matches
+              .map((m) => {
+                const isSelected = m.id === selectedId;
+                const cls = isSelected
+                  ? "border-blue-600 bg-blue-600 text-white dark:border-sky-400 dark:bg-sky-500 dark:text-slate-950"
+                  : "border-sky-200 bg-white text-slate-700 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800";
+                return (
+                  '<button type="button" data-pick-sub-id="' +
+                  escapeHtml(m.id) +
+                  '" class="rounded-lg border px-3 py-1.5 text-left text-xs font-semibold transition-colors ' +
+                  cls +
+                  '">' +
+                  escapeHtml(m.namaPengaju || "-") +
+                  " &middot; " +
+                  escapeHtml(m.namaVendor || "-") +
+                  " (" +
+                  escapeHtml(formatRupiah(m.grandTotal)) +
+                  ")" +
+                  "</button>"
+                );
+              })
+              .join("") +
+            "</div>";
+          pickerEl.classList.remove("hidden");
+
+          pickerEl.querySelectorAll("[data-pick-sub-id]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const pickId = btn.getAttribute("data-pick-sub-id");
+              const chosen = matches.find((m) => m.id === pickId);
+              if (chosen) {
+                renderTabBDuplicatePicker(matches, chosen.id);
+                renderTabBMatchedSubmission(chosen);
+              }
+            });
+          });
+        }
+
+        async function lookupTicketAndRender(rawTicket, preferredSubId) {
           const ticket = String(rawTicket || "").trim().toUpperCase();
           const notFoundEl = document.getElementById("ticket-not-found-alert");
           const emptyEl = document.getElementById("tab-b-empty-state");
           const resultEl = document.getElementById("tab-b-result-container");
+          const pickerEl = document.getElementById("tab-b-duplicate-picker");
           const checkBtn = document.getElementById("check-ticket-btn");
 
           notFoundEl.classList.add("hidden");
+          if (pickerEl) pickerEl.classList.add("hidden");
           if (!ticket) {
             resultEl.classList.add("hidden");
             emptyEl.classList.remove("hidden");
@@ -6613,8 +6906,8 @@
           }
 
           const submissions = getSubmissions();
-          const sub = submissions.find((s) => s.ticketNumber.toUpperCase() === ticket);
-          if (!sub) {
+          const matches = submissions.filter((s) => s.ticketNumber.toUpperCase() === ticket);
+          if (matches.length === 0) {
             resultEl.classList.add("hidden");
             emptyEl.classList.add("hidden");
             notFoundEl.textContent =
@@ -6625,7 +6918,12 @@
             return;
           }
 
-          renderTabBMatchedSubmission(sub);
+          const selectedSub =
+            (preferredSubId && matches.find((m) => m.id === preferredSubId)) ||
+            (activeSubmissionIdForPrint && matches.find((m) => m.id === activeSubmissionIdForPrint)) ||
+            matches[0];
+          renderTabBDuplicatePicker(matches, selectedSub.id);
+          renderTabBMatchedSubmission(selectedSub);
         }
 
         function initPublicTabB() {
@@ -6678,14 +6976,12 @@
             });
 
           document.getElementById("tab-b-preview-modal-btn").addEventListener("click", () => {
-            if (!activeTicketForPrint) return;
-            const sub = getSubmissions().find((s) => s.ticketNumber === activeTicketForPrint);
+            const sub = findActiveTabBSubmission();
             if (sub) openPrintPreviewModal(sub);
           });
 
           document.getElementById("tab-b-print-btn").addEventListener("click", () => {
-            if (!activeTicketForPrint) return;
-            const sub = getSubmissions().find((s) => s.ticketNumber === activeTicketForPrint);
+            const sub = findActiveTabBSubmission();
             if (sub) triggerPrintForSubmission(sub);
           });
         }
@@ -7595,6 +7891,7 @@
                 action: "approve_nota",
                 sheetName: approvedSub.cabang,
                 cabang: approvedSub.cabang,
+                id: approvedSub.id,
                 ticketNumber: approvedSub.ticketNumber,
                 status: "Disetujui",
                 approvedAtIso: approvedSub.approvedAtIso,
@@ -7753,7 +8050,21 @@
           renderPublicNav();
           switchPublicTab(activePublicTab);
           if (activeTicketForPrint && activePublicTab === "tab-b") {
-            void lookupTicketAndRender(activeTicketForPrint);
+            void lookupTicketAndRender(activeTicketForPrint, activeSubmissionIdForPrint);
+          }
+          if (
+            isAppsScriptConfigured() &&
+            typeof navigator !== "undefined" &&
+            navigator.onLine !== false &&
+            Date.now() - lastPublicSyncAtMs > 5000
+          ) {
+            void syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 4500 }).then(
+              (synced) => {
+                if (synced && activeAppMode === "public" && activePublicTab === "tab-a") {
+                  updateBranchQuotaView();
+                }
+              }
+            );
           }
         }
 
@@ -7952,8 +8263,19 @@
               // Hanya hapus data dari localStorage; JANGAN kirim permintaan hapus ke Google Sheets
               const currentList = getSubmissions();
               const target = currentList.find((x) => x.id === pendingDeleteSubmissionId);
-              if (target && target.ticketNumber) {
-                addDeletedTicket(target.ticketNumber);
+              if (target) {
+                if (target.id) addDeletedId(target.id);
+                if (target.ticketNumber) {
+                  const targetTicketUpper = String(target.ticketNumber).trim().toUpperCase();
+                  const hasOtherSameTicket = currentList.some(
+                    (x) =>
+                      x.id !== target.id &&
+                      String(x.ticketNumber || "").trim().toUpperCase() === targetTicketUpper
+                  );
+                  if (!hasOtherSameTicket) {
+                    addDeletedTicket(target.ticketNumber);
+                  }
+                }
               }
               const nextList = currentList.filter((x) => x.id !== pendingDeleteSubmissionId);
               saveSubmissions(nextList);

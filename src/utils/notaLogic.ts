@@ -1,4 +1,5 @@
 export const BRANCHES = [
+  'Pare',
   'Bogor',
   'Yogya',
   'Lampung',
@@ -13,6 +14,7 @@ export const BRANCHES = [
 export type BranchName = (typeof BRANCHES)[number];
 
 export const BRANCH_CODES: Record<BranchName, string> = {
+  Pare: 'PAR',
   Bogor: 'BGR',
   Yogya: 'YGY',
   Lampung: 'LPG',
@@ -51,6 +53,7 @@ export interface NotaItem {
   buktiNama?: string;
   buktiType?: string;
   buktiBase64?: string;
+  buktiUrl?: string;
 }
 
 export interface NotaSubmission {
@@ -124,16 +127,44 @@ export function formatYYMMDD(date: Date): string {
 export function generateTicketNumber(
   cabang: BranchName,
   date: Date,
-  existingBranchSubmissions: Pick<NotaSubmission, 'branchSeq'>[]
+  existingBranchSubmissions: Array<
+    Pick<NotaSubmission, 'branchSeq'> &
+      Partial<Pick<NotaSubmission, 'cabang' | 'ticketNumber'>>
+  >
 ): { ticketNumber: string; branchSeq: number } {
   const code = BRANCH_CODES[cabang];
-  const maxSeq = existingBranchSubmissions.reduce(
-    (max, item) => (item.branchSeq > max ? item.branchSeq : max),
-    0
+  const datePart = formatYYMMDD(date);
+  const relevant = existingBranchSubmissions.filter(
+    (item) => !item.cabang || item.cabang === cabang
   );
-  const nextSeq = maxSeq + 1;
+  const usedTickets = new Set<string>();
+  let maxSeq = 0;
+
+  for (const item of relevant) {
+    const seqVal = Number(item.branchSeq) || 0;
+    if (seqVal > maxSeq) maxSeq = seqVal;
+    const ticket = String(item.ticketNumber || '').trim().toUpperCase();
+    if (ticket) {
+      usedTickets.add(ticket);
+      const match = new RegExp(`^${code}-\\d{6}-(\\d+)$`).exec(ticket);
+      if (match) {
+        const parsedSeq = parseInt(match[1], 10);
+        if (Number.isFinite(parsedSeq) && parsedSeq > maxSeq) {
+          maxSeq = parsedSeq;
+        }
+      }
+    }
+  }
+
+  let nextSeq = maxSeq + 1;
+  let candidate = `${code}-${datePart}-${pad3(nextSeq)}`;
+  while (usedTickets.has(candidate)) {
+    nextSeq += 1;
+    candidate = `${code}-${datePart}-${pad3(nextSeq)}`;
+  }
+
   return {
-    ticketNumber: `${code}-${formatYYMMDD(date)}-${pad3(nextSeq)}`,
+    ticketNumber: candidate,
     branchSeq: nextSeq,
   };
 }
@@ -199,7 +230,16 @@ export function getActiveQuotaCount(
   ).length;
 }
 
-export function isBranchQuotaLocked(activeCount: number): boolean {
+export function hasBranchQuotaLimit(cabang?: string | null): boolean {
+  return String(cabang || '').trim().toLowerCase() !== 'pare';
+}
+
+export function getApproverRoleLabel(cabang?: string | null): 'Atasan Langsung' | 'Kacab' {
+  return String(cabang || '').trim().toLowerCase() === 'pare' ? 'Atasan Langsung' : 'Kacab';
+}
+
+export function isBranchQuotaLocked(activeCount: number, cabang?: string | null): boolean {
+  if (!hasBranchQuotaLimit(cabang)) return false;
   return activeCount >= MAX_BRANCH_QUOTA;
 }
 
@@ -212,12 +252,13 @@ export interface BranchLockState {
 
 export function getBranchLockState(
   activeCount: number,
-  isManuallyLocked: boolean
+  isManuallyLocked: boolean,
+  cabang?: string | null
 ): BranchLockState {
   if (isManuallyLocked) {
     return { isLocked: true, reason: 'manual' };
   }
-  if (activeCount >= MAX_BRANCH_QUOTA) {
+  if (hasBranchQuotaLimit(cabang) && activeCount >= MAX_BRANCH_QUOTA) {
     return { isLocked: true, reason: 'quota' };
   }
   return { isLocked: false, reason: 'none' };
@@ -226,14 +267,15 @@ export function getBranchLockState(
 export function applyBranchLockToggle(
   currentCycle: number,
   activeCount: number,
-  isManuallyLocked: boolean
+  isManuallyLocked: boolean,
+  cabang?: string | null
 ): { nextCycle: number; nextManualLocked: boolean } {
   const safeCycle = Number.isInteger(currentCycle) && currentCycle >= 1 ? currentCycle : 1;
-  const { isLocked } = getBranchLockState(activeCount, isManuallyLocked);
+  const { isLocked } = getBranchLockState(activeCount, isManuallyLocked, cabang);
   if (!isLocked) {
     return { nextCycle: safeCycle, nextManualLocked: true };
   }
-  if (activeCount >= MAX_BRANCH_QUOTA) {
+  if (hasBranchQuotaLimit(cabang) && activeCount >= MAX_BRANCH_QUOTA) {
     return { nextCycle: safeCycle + 1, nextManualLocked: false };
   }
   return { nextCycle: safeCycle, nextManualLocked: false };
@@ -286,12 +328,44 @@ export function getPendingSyncSubmissions<
 export function markSubmissionSyncedInList<T extends NotaSubmission>(
   submissions: T[],
   targetId: string,
-  syncedAtIso: string
+  syncedAtIso: string,
+  serverSyncMeta?: {
+    ticketNumber?: string;
+    branchSeq?: number;
+    items?: Array<Partial<NotaItem>>;
+  }
 ): T[] {
   return submissions.map((sub) => {
     if (sub.id !== targetId) return sub;
+    let nextItems = sub.items;
+    const serverItems = serverSyncMeta?.items;
+    if (Array.isArray(serverItems) && serverItems.length > 0 && Array.isArray(sub.items)) {
+      nextItems = sub.items.map((localIt, idx) => {
+        const srvIt =
+          serverItems.find((x) => x && x.id && x.id === localIt.id) || serverItems[idx];
+        if (srvIt && srvIt.buktiUrl) {
+          return {
+            ...localIt,
+            buktiUrl: String(srvIt.buktiUrl),
+          };
+        }
+        return localIt;
+      });
+    }
+    const nextTicket = serverSyncMeta?.ticketNumber
+      ? String(serverSyncMeta.ticketNumber).trim()
+      : sub.ticketNumber;
+    const nextSeq =
+      typeof serverSyncMeta?.branchSeq === 'number' &&
+      Number.isFinite(serverSyncMeta.branchSeq) &&
+      serverSyncMeta.branchSeq >= 1
+        ? serverSyncMeta.branchSeq
+        : sub.branchSeq;
     return {
       ...sub,
+      ticketNumber: nextTicket || sub.ticketNumber,
+      branchSeq: nextSeq,
+      items: nextItems,
       syncStatus: 'synced',
       approvalSyncPending: false,
       parafSyncPending: false,
@@ -354,6 +428,7 @@ export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSub
       buktiNama: it?.buktiNama ? String(it.buktiNama) : '',
       buktiType: it?.buktiType ? String(it.buktiType) : '',
       buktiBase64: it?.buktiBase64 ? String(it.buktiBase64) : '',
+      buktiUrl: it?.buktiUrl ? String(it.buktiUrl) : '',
     };
   });
 
@@ -397,42 +472,136 @@ export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSub
   };
 }
 
+function hasExplicitSubmissionId(id: string | null | undefined): boolean {
+  const s = String(id || '').trim();
+  return Boolean(s && !s.startsWith('remote-') && !s.startsWith('sheet-'));
+}
+
 export function mergeRemoteAndLocalSubmissions(
   localList: NotaSubmission[],
   remoteRows: Record<string, unknown>[],
-  deletedTickets: string[] = []
+  deletedTickets: string[] = [],
+  deletedIds: string[] = []
 ): NotaSubmission[] {
   const deletedSet = new Set(deletedTickets.map((t) => String(t || '').trim().toUpperCase()));
-  const byTicket = new Map<string, NotaSubmission>();
+  const deletedIdSet = new Set(deletedIds.map((id) => String(id || '').trim()).filter(Boolean));
+  const byId = new Map<string, NotaSubmission>();
   const order: string[] = [];
+  const claimedIds = new Set<string>();
 
-  for (const local of localList) {
+  for (let i = 0; i < localList.length; i++) {
+    const local = localList[i];
     if (!local || !local.ticketNumber) continue;
-    const key = local.ticketNumber.trim().toUpperCase();
-    byTicket.set(key, local);
-    order.push(key);
+    const localId = String(local.id || '').trim() || `local-${i + 1}-${local.ticketNumber.trim().toUpperCase()}`;
+    const normalizedLocal = local.id === localId ? local : { ...local, id: localId };
+    if (!byId.has(localId)) {
+      byId.set(localId, normalizedLocal);
+      order.push(localId);
+    }
   }
 
-  for (const row of remoteRows) {
+  for (let j = 0; j < remoteRows.length; j++) {
+    const row = remoteRows[j];
     const remote = normalizeRemoteSubmission(row);
     if (!remote) continue;
-    const key = remote.ticketNumber.trim().toUpperCase();
-    if (deletedSet.has(key)) continue;
+    const ticketKey = remote.ticketNumber.trim().toUpperCase();
+    if (deletedIdSet.has(remote.id) || deletedSet.has(ticketKey)) continue;
 
-    const existing = byTicket.get(key);
-    if (!existing) {
-      byTicket.set(key, remote);
-      order.unshift(key);
+    const remoteExplicitId = hasExplicitSubmissionId(remote.id);
+    const remotePengaju = String(remote.namaPengaju || '').trim().toLowerCase();
+    let matchedId: string | null = null;
+
+    if (remoteExplicitId) {
+      if (byId.has(remote.id) && !claimedIds.has(remote.id)) {
+        matchedId = remote.id;
+      } else if (!byId.has(remote.id)) {
+        for (const candidateId of order) {
+          if (claimedIds.has(candidateId) || hasExplicitSubmissionId(candidateId)) continue;
+          const candidate = byId.get(candidateId);
+          if (!candidate || candidate.ticketNumber.trim().toUpperCase() !== ticketKey) continue;
+          const candPengaju = String(candidate.namaPengaju || '').trim().toLowerCase();
+          if (remotePengaju && candPengaju && remotePengaju !== candPengaju) continue;
+          matchedId = candidateId;
+          break;
+        }
+      }
     } else {
+      const candidates: string[] = [];
+      for (const candidateId of order) {
+        if (claimedIds.has(candidateId)) continue;
+        const candidate = byId.get(candidateId);
+        if (!candidate || candidate.ticketNumber.trim().toUpperCase() !== ticketKey) continue;
+        const candPengaju = String(candidate.namaPengaju || '').trim().toLowerCase();
+        if (
+          candidate.syncStatus === 'local_only' &&
+          candPengaju &&
+          remotePengaju &&
+          candPengaju !== remotePengaju
+        ) {
+          continue;
+        }
+        candidates.push(candidateId);
+      }
+      if (candidates.length > 0) {
+        const samePengajuMatch = remotePengaju
+          ? candidates.find((cid) => {
+              const cand = byId.get(cid);
+              return cand && String(cand.namaPengaju || '').trim().toLowerCase() === remotePengaju;
+            })
+          : undefined;
+        matchedId =
+          samePengajuMatch ||
+          (candidates.includes(remote.id) ? remote.id : candidates[0]);
+      }
+    }
+
+    if (!matchedId) {
+      let uniqueId = remote.id;
+      let dupCounter = j + 1;
+      while (byId.has(uniqueId) || claimedIds.has(uniqueId)) {
+        uniqueId = `${remote.id}-dup-${dupCounter}`;
+        dupCounter += 1;
+      }
+      byId.set(uniqueId, uniqueId === remote.id ? remote : { ...remote, id: uniqueId });
+      order.unshift(uniqueId);
+      claimedIds.add(uniqueId);
+    } else {
+      const existing = byId.get(matchedId)!;
+      claimedIds.add(matchedId);
       const keepLocalPending =
         existing.syncStatus === 'local_only' ||
         existing.approvalSyncPending === true ||
         existing.parafSyncPending === true;
 
-      byTicket.set(key, {
+      const mergedItems: NotaItem[] =
+        remote.items.length > 0
+          ? remote.items.map((rItem, idx) => {
+              const localMatch =
+                existing.items.find((lItem) => lItem.id && lItem.id === rItem.id) ||
+                existing.items.find(
+                  (lItem) =>
+                    lItem.namaItem &&
+                    rItem.namaItem &&
+                    lItem.namaItem.trim().toLowerCase() === rItem.namaItem.trim().toLowerCase()
+                ) ||
+                (existing.items.length === remote.items.length ? existing.items[idx] : undefined);
+              if (!localMatch) return rItem;
+              const hasRemoteProof = Boolean(rItem.buktiUrl || rItem.buktiBase64);
+              if (hasRemoteProof) return rItem;
+              return {
+                ...rItem,
+                buktiNama: rItem.buktiNama || localMatch.buktiNama || '',
+                buktiType: rItem.buktiType || localMatch.buktiType || '',
+                buktiBase64: localMatch.buktiBase64 || '',
+                buktiUrl: localMatch.buktiUrl || '',
+              };
+            })
+          : existing.items;
+
+      byId.set(matchedId, {
         ...remote,
         id: existing.id || remote.id,
-        items: remote.items.length > 0 ? remote.items : existing.items,
+        items: mergedItems,
         parafPengaju: existing.parafSyncPending
           ? existing.parafPengaju
           : remote.parafPengaju || existing.parafPengaju,
@@ -454,7 +623,7 @@ export function mergeRemoteAndLocalSubmissions(
   }
 
   return order
-    .map((k) => byTicket.get(k))
+    .map((id) => byId.get(id))
     .filter((x): x is NotaSubmission => Boolean(x));
 }
 
@@ -464,6 +633,64 @@ export function escapeCsvCell(value: string | number | null | undefined): string
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
+}
+
+export function isValidImageSource(src: string | null | undefined): boolean {
+  const s = String(src || '').trim();
+  if (!s) return false;
+  return (
+    s.startsWith('data:image/') ||
+    s.startsWith('https://') ||
+    s.startsWith('http://') ||
+    s.startsWith('/')
+  );
+}
+
+export function resolveProofImageSrc(src: string | null | undefined): string {
+  const s = String(src || '').trim();
+  if (!s) return '';
+  const driveMatch =
+    s.match(/https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) ||
+    s.match(/https?:\/\/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+  if (driveMatch && driveMatch[1]) {
+    return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1600`;
+  }
+  return s;
+}
+
+export function buildSheetsSafeSubmission(
+  sub: NotaSubmission,
+  maxCellChars: number = 45000
+): NotaSubmission {
+  const safeParafPengaju =
+    sub.parafPengaju && sub.parafPengaju.length <= maxCellChars ? sub.parafPengaju : null;
+  const safeParafKacab =
+    sub.parafKacab && sub.parafKacab.length <= maxCellChars ? sub.parafKacab : null;
+
+  const safeItems = sub.items.map((it) => ({ ...it }));
+  while (JSON.stringify(safeItems).length > maxCellChars) {
+    let largestIdx = -1;
+    let largestLen = 0;
+    for (let i = 0; i < safeItems.length; i++) {
+      const len = String(safeItems[i].buktiBase64 || '').length;
+      if (len > largestLen) {
+        largestLen = len;
+        largestIdx = i;
+      }
+    }
+    if (largestIdx === -1) break;
+    safeItems[largestIdx] = {
+      ...safeItems[largestIdx],
+      buktiBase64: '',
+    };
+  }
+
+  return {
+    ...sub,
+    items: safeItems,
+    parafPengaju: safeParafPengaju,
+    parafKacab: safeParafKacab,
+  };
 }
 
 export function isAllowedImageFile(mimeType: string, fileName?: string): boolean {
@@ -754,3 +981,40 @@ export function buildMonthlyReportCsv(summary: MonthlyReportSummary): string {
     ].join('\r\n')
   );
 }
+
+export interface ReceiptPageDimensions {
+  pageWidthMm: number;
+  contentWidthMm: number;
+  marginMm: number;
+  pageHeightMm: number;
+}
+
+export function computeReceiptPageDimensionsMm(
+  contentHeightPx: number,
+  options?: {
+    pageWidthMm?: number;
+    marginMm?: number;
+    extraBufferMm?: number;
+    minHeightMm?: number;
+  }
+): ReceiptPageDimensions {
+  const pageWidthMm = options?.pageWidthMm ?? 80;
+  const marginMm = options?.marginMm ?? 2;
+  const extraBufferMm = options?.extraBufferMm ?? 6;
+  const minHeightMm = options?.minHeightMm ?? 110;
+  const contentWidthMm = Math.max(40, pageWidthMm - marginMm * 2);
+  const safeHeightPx =
+    Number.isFinite(contentHeightPx) && contentHeightPx > 0 ? contentHeightPx : 420;
+  const contentHeightMm = (safeHeightPx * 25.4) / 96;
+  const pageHeightMm = Math.max(
+    minHeightMm,
+    Math.ceil(contentHeightMm + marginMm * 2 + extraBufferMm)
+  );
+  return {
+    pageWidthMm,
+    contentWidthMm,
+    marginMm,
+    pageHeightMm,
+  };
+}
+
