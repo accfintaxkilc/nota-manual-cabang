@@ -15,6 +15,12 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <link
       rel="icon"
       type="image/png"
@@ -2296,14 +2302,27 @@
       :root {
         --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
         --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --ft-canvas: #F4F7FB;
+        --ft-surface: #FFFFFF;
+        --ft-border: rgba(15, 23, 42, 0.08);
+        --ft-border-strong: rgba(37, 99, 235, 0.22);
+        --ft-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -14px rgba(15, 23, 42, 0.09);
+        --ft-shadow-focus: 0 0 0 3px rgba(37, 99, 235, 0.14);
       }
 
       html {
         color-scheme: light;
+        -webkit-text-size-adjust: 100%;
       }
 
       html.dark {
         color-scheme: dark;
+        --ft-canvas: #070D19;
+        --ft-surface: #0F172A;
+        --ft-border: rgba(148, 163, 184, 0.14);
+        --ft-border-strong: rgba(56, 189, 248, 0.28);
+        --ft-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 32px -18px rgba(0, 0, 0, 0.65);
+        --ft-shadow-focus: 0 0 0 3px rgba(56, 189, 248, 0.2);
       }
 
       html.dark select,
@@ -2323,8 +2342,87 @@
 
       body {
         font-family: var(--font-sans);
+        background-color: var(--ft-canvas);
+        background-image:
+          radial-gradient(920px 380px at 14% -8%, rgba(37, 99, 235, 0.075), transparent 62%),
+          radial-gradient(760px 320px at 88% -6%, rgba(14, 165, 233, 0.065), transparent 58%);
+        background-attachment: scroll;
+        overflow-x: hidden;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html.dark body {
+        background-image:
+          radial-gradient(920px 420px at 16% -10%, rgba(37, 99, 235, 0.15), transparent 62%),
+          radial-gradient(760px 340px at 88% -8%, rgba(14, 165, 233, 0.1), transparent 58%);
+      }
+
+      header.sticky {
+        box-shadow: 0 1px 0 var(--ft-border);
+      }
+
+      /* Fintech 2027 tactile surface & control refinement */
+      .rounded-2xl.border {
+        border-color: var(--ft-border);
+        box-shadow: var(--ft-shadow-card);
+      }
+
+      button,
+      a,
+      input,
+      select,
+      textarea {
+        touch-action: manipulation;
+      }
+
+      button:not(:disabled):active,
+      a#sop-nota-manual-btn:active {
+        transform: scale(0.985);
+      }
+
+      button,
+      a#sop-nota-manual-btn {
+        transition:
+          background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+          transform 130ms cubic-bezier(0.16, 1, 0.3, 1),
+          opacity 140ms ease;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        box-shadow: var(--ft-shadow-focus);
+      }
+
+      @keyframes fintechModalIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px) scale(0.988);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      [role="dialog"].flex > div {
+        animation: fintechModalIn 190ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
       }
 
       .font-mono,
@@ -2335,6 +2433,71 @@
 
       .text-balance {
         text-wrap: balance;
+      }
+
+      /* Compatibility utility classes for precompiled inline stylesheet */
+      .w-10 { width: 2.5rem; }
+      .w-9 { width: 2.25rem; }
+      .h-9 { height: 2.25rem; }
+      .admin-icon-btn {
+        width: 2.25rem;
+        height: 2.25rem;
+        min-width: 2.25rem;
+        min-height: 2.25rem;
+        flex-shrink: 0;
+      }
+      #tab-b-edit-btn {
+        width: 2.5rem;
+        height: 2.5rem;
+        min-width: 2.5rem;
+        min-height: 2.5rem;
+        flex-shrink: 0;
+      }
+      .overflow-y-auto { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      .max-h-\[68vh\] { max-height: 68vh; }
+      .pt-4 { padding-top: 1rem; }
+      .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+      .mb-2\.5 { margin-bottom: 0.625rem; }
+      .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+      .gap-1\.5 { gap: 0.375rem; }
+      .items-end { align-items: flex-end; }
+      .self-start { align-self: flex-start; }
+      .self-end { align-self: flex-end; }
+      .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
+      .opacity-85 { opacity: 0.85; }
+      .opacity-90 { opacity: 0.9; }
+      .bg-\[\#F4F7FB\] { background-color: #f4f7fb; }
+      .bg-amber-50\/90 { background-color: rgba(255, 251, 235, 0.92); }
+      .bg-emerald-500 { background-color: #10b981; }
+      .bg-rose-50\/90 { background-color: rgba(255, 241, 242, 0.92); }
+      .bg-slate-50\/40 { background-color: rgba(248, 250, 252, 0.45); }
+      .bg-slate-50\/70 { background-color: rgba(248, 250, 252, 0.72); }
+      .bg-slate-100\/80 { background-color: rgba(241, 245, 249, 0.82); }
+      .border-slate-100 { border-color: #f1f5f9; }
+      .border-slate-200\/80 { border-color: rgba(226, 232, 240, 0.82); }
+      .border-blue-300 { border-color: #93c5fd; }
+      .text-blue-500\/80 { color: rgba(59, 130, 246, 0.85); }
+      .ring-1 { box-shadow: 0 0 0 1px var(--ft-ring-color, rgba(59, 130, 246, 0.14)); }
+      .ring-blue-500\/10 { --ft-ring-color: rgba(59, 130, 246, 0.12); }
+      .hover\:bg-blue-50:hover { background-color: #eff6ff; }
+      .hover\:bg-slate-50:hover { background-color: #f8fafc; }
+      .hover\:border-blue-400:hover { border-color: #60a5fa; }
+      .focus\:border-rose-400:focus { border-color: #fb7185; }
+      button:disabled { cursor: not-allowed; }
+      html.dark .dark\:bg-\[\#070D19\] { background-color: #070d19; }
+      html.dark .dark\:bg-\[\#0F172A\] { background-color: #0f172a; }
+      html.dark .dark\:bg-emerald-400 { background-color: #34d399; }
+      html.dark .dark\:bg-rose-400 { background-color: #fb7185; }
+      html.dark .dark\:bg-sky-400 { background-color: #38bdf8; }
+      html.dark .dark\:bg-rose-950\/35 { background-color: rgba(76, 5, 25, 0.35); }
+      html.dark .dark\:bg-slate-900\/70 { background-color: rgba(15, 23, 42, 0.72); }
+      html.dark .dark\:border-sky-600\/70 { border-color: rgba(2, 132, 199, 0.7); }
+      html.dark .dark\:text-sky-400\/80 { color: rgba(56, 189, 248, 0.82); }
+      html.dark .dark\:ring-sky-500\/10 { --ft-ring-color: rgba(14, 165, 233, 0.14); }
+      html.dark .dark\:hover\:bg-slate-700\/80:hover { background-color: rgba(51, 65, 85, 0.82); }
+      @media (min-width: 640px) {
+        .sm\:p-4 { padding: 1rem; }
+        .sm\:self-center { align-self: center; }
       }
 
       /* Watermark Verifikasi Finance */
@@ -2448,7 +2611,7 @@
     <style id="dynamic-print-page-style"></style>
   </head>
   <body
-    class="min-h-screen bg-[#F4F8FD] text-slate-900 dark:bg-[#0B1220] dark:text-slate-100 transition-colors duration-200"
+    class="min-h-screen bg-[#F4F7FB] text-slate-900 dark:bg-[#070D19] dark:text-slate-100 transition-colors duration-200"
   >
     <!-- App Shell (Hidden during window.print) -->
     <div id="app-shell" class="no-print min-h-screen flex flex-col">
@@ -2707,7 +2870,7 @@
                 Silakan pilih cabang pada kolom di atas untuk membuka formulir pengajuan nota manual.
               </p>
               <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Setiap cabang memiliki batas 10 kali pengisian aktif sebelum perlu dibuka kembali oleh Administrator (khusus Cabang Pare tanpa batas maksimal).
+                Setiap cabang memiliki batas 10 nota disetujui per bulan sebelum terkunci otomatis (khusus Cabang Pare ∞). Tiket yang belum disetujui tidak masuk hitungan.
               </p>
             </div>
 
@@ -3096,8 +3259,8 @@
                     Seluruh data vendor, tanggal nota, rincian item, nominal transaksi, serta bukti pembayaran yang dilampirkan wajib berasal dari pengeluaran operasional cabang yang sah, akurat, dan tidak boleh diajukan secara ganda.
                   </li>
                   <li>
-                    <span id="terms-quota-title" class="font-semibold text-slate-900 dark:text-slate-100">Batas Kuota Pengisian Cabang (10x Aktif):</span>
-                    <span id="terms-quota-desc">Setiap cabang memiliki kuota maksimal 10 kali pengajuan aktif. Apabila kuota penuh, akses formulir terkunci otomatis dan hanya dapat dibuka kembali oleh Administrator Finance.</span>
+                    <span id="terms-quota-title" class="font-semibold text-slate-900 dark:text-slate-100">Batas Kuota Bulanan Cabang (10 Nota Disetujui):</span>
+                    <span id="terms-quota-desc">Kuota cabang dihitung dari nota yang sudah Disetujui per bulan (maksimal 10/bulan). Tiket yang belum disetujui tidak masuk hitungan. Apabila kuota penuh, akses formulir terkunci otomatis hingga dibuka kembali oleh Administrator Finance.</span>
                   </li>
                   <li>
                     <span class="font-semibold text-slate-900 dark:text-slate-100">Otorisasi & Pertanggungjawaban Penuh:</span>
@@ -3210,6 +3373,12 @@
               ></div>
 
               <div
+                id="tab-b-deleted-notice"
+                role="status"
+                class="hidden mt-4 rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs leading-relaxed text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/35 dark:text-rose-200"
+              ></div>
+
+              <div
                 id="tab-b-duplicate-picker"
                 class="hidden mt-4 rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/70"
               ></div>
@@ -3248,20 +3417,45 @@
                     id="tab-b-approved-time"
                     class="hidden text-xs font-mono text-emerald-700 dark:text-emerald-400"
                   ></p>
+                  <p
+                    id="tab-b-edit-meta"
+                    class="text-xs text-slate-500 dark:text-slate-400"
+                  ></p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                   <button
+                    id="tab-b-edit-btn"
+                    type="button"
+                    aria-label="Edit pengajuan nota"
+                    title="Edit nota (tersisa 1x kesempatan)"
+                    class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-blue-700 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+                  >
+                    <svg
+                      class="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                      <path d="m15 5 4 4"></path>
+                    </svg>
+                  </button>
+                  <button
                     id="tab-b-preview-modal-btn"
                     type="button"
-                    class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-bold text-blue-700 hover:bg-sky-100 transition-colors whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+                    class="inline-flex h-10 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 px-4 text-xs font-bold text-blue-700 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
                   >
                     Pratinjau Cetak
                   </button>
                   <button
                     id="tab-b-print-btn"
                     type="button"
-                    class="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition-colors whitespace-nowrap dark:bg-blue-500 dark:hover:bg-blue-600"
+                    class="inline-flex h-10 items-center justify-center rounded-xl bg-blue-600 px-5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors whitespace-nowrap dark:bg-blue-500 dark:hover:bg-blue-600"
                   >
                     Cetak / Simpan PDF
                   </button>
@@ -3521,7 +3715,7 @@
                         Status Kuota 9 Cabang
                       </h2>
                       <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        Pemakaian kuota pengisian aktif saat ini (maksimal 10/cabang).
+                        Pemakaian kuota nota disetujui bulan ini (maks. 10/bulan; tiket belum disetujui tidak dihitung; Pare ∞).
                       </p>
                     </div>
                     <button
@@ -3753,10 +3947,10 @@
                   id="quota-panel-heading"
                   class="text-base font-bold text-slate-900 dark:text-slate-100"
                 >
-                  Panel Kontrol Kuota Cabang (Maksimal 10 Pengisian Aktif)
+                  Panel Kontrol Kuota Cabang (Maksimal 10 Nota Disetujui / Bulan)
                 </h2>
                 <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Cabang yang mencapai 10/10 atau dikunci manual akan tertutup di halaman publik hingga Anda menekan tombol buka kunci atau reset kuota.
+                  Tiket yang belum disetujui tidak masuk hitungan. Cabang yang mencapai 10/10 nota disetujui bulan ini atau dikunci manual akan tertutup di halaman publik hingga Anda menekan tombol buka kunci atau reset kuota.
                 </p>
               </div>
               <div
@@ -3846,12 +4040,12 @@
                 <table class="min-w-full divide-y divide-sky-100 text-left text-sm dark:divide-slate-800">
                   <thead class="bg-sky-50/70 text-xs font-bold text-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
                     <tr>
-                      <th scope="col" class="px-4 py-3 whitespace-nowrap">Cabang & Identitas Nota</th>
-                      <th scope="col" class="px-4 py-3">Vendor & Pembayaran</th>
-                      <th scope="col" class="px-4 py-3">Rincian Item & Bukti</th>
-                      <th scope="col" class="px-4 py-3 whitespace-nowrap text-right">Grand Total</th>
-                      <th scope="col" class="px-4 py-3">Status & Persetujuan</th>
-                      <th scope="col" class="px-4 py-3 whitespace-nowrap text-right">Aksi</th>
+                      <th scope="col" class="px-3 py-3 whitespace-nowrap">Cabang & Identitas Nota</th>
+                      <th scope="col" class="px-3 py-3">Vendor & Pembayaran</th>
+                      <th scope="col" class="px-3 py-3">Rincian Item & Bukti</th>
+                      <th scope="col" class="px-3 py-3 whitespace-nowrap text-right">Grand Total</th>
+                      <th scope="col" class="px-3 py-3 whitespace-nowrap">Status & Persetujuan</th>
+                      <th scope="col" class="px-3 py-3 whitespace-nowrap text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody
@@ -4016,7 +4210,22 @@
         <div
           class="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200"
         >
-          Catatan: Penghapusan ini hanya berlaku di aplikasi/browser ini. Data cadangan yang sudah masuk di <span class="font-bold">Google Sheets tetap tersimpan dan tidak akan dihapus</span>.
+          Catatan: Penghapusan hanya dilakukan di aplikasi ini (dan pengaju akan melihat keterangan tiket dihapus saat mengecek nota manual). Data di <span class="font-bold">Google Sheets tetap tersimpan dan tidak akan dihapus</span>.
+        </div>
+        <div class="mt-4">
+          <label
+            for="admin-delete-reason-input"
+            class="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+          >
+            Keterangan / Alasan Penghapusan (Opsional)
+          </label>
+          <textarea
+            id="admin-delete-reason-input"
+            rows="2"
+            maxlength="240"
+            placeholder="Contoh: Duplikat pengajuan / salah input cabang"
+            class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          ></textarea>
         </div>
         <div class="mt-5 flex items-center justify-end gap-2.5">
           <button
@@ -4031,9 +4240,213 @@
             type="button"
             class="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 transition-colors dark:bg-rose-500 dark:hover:bg-rose-600"
           >
-            Ya, Hapus Data Lokal
+            Ya, Hapus dari Aplikasi
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal: Edit Pengajuan Nota (Publik 1x / Administrator Tanpa Batas) -->
+    <div
+      id="edit-nota-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-nota-modal-title"
+      class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 p-3 sm:p-4 backdrop-blur-xs"
+    >
+      <div
+        class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-xl dark:border-slate-700 dark:bg-[#0F172A]"
+      >
+        <div
+          class="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-800"
+        >
+          <div class="min-w-0">
+            <h2
+              id="edit-nota-modal-title"
+              class="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100"
+            >
+              Edit Pengajuan Nota Manual
+            </h2>
+            <p
+              id="edit-modal-role-note"
+              class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
+            ></p>
+          </div>
+          <button
+            id="close-edit-modal-btn"
+            type="button"
+            aria-label="Tutup form edit"
+            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Tutup
+          </button>
+        </div>
+
+        <form id="edit-nota-form" class="flex flex-1 flex-col overflow-hidden">
+          <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+            <!-- Read-only Ticket Info Strip -->
+            <div
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300"
+            >
+              <span>Tiket: <strong id="edit-summary-ticket" class="font-mono text-slate-900 dark:text-white">-</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Cabang: <strong id="edit-summary-branch" class="text-slate-900 dark:text-white">-</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Status: <strong id="edit-summary-status" class="text-slate-900 dark:text-white">-</strong></span>
+            </div>
+
+            <div
+              id="edit-public-limit-warning"
+              class="hidden rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs leading-relaxed text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-200"
+            >
+              Perhatian: Staf pengaju hanya memiliki <strong>1x kesempatan edit</strong> untuk tiket ini. Pastikan seluruh perubahan sudah benar sebelum menekan Simpan Perubahan.
+            </div>
+
+            <div
+              id="edit-modal-error"
+              role="alert"
+              class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200"
+            ></div>
+
+            <!-- Identitas & Vendor -->
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label for="edit-nota-date" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Tanggal Nota <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  id="edit-nota-date"
+                  type="date"
+                  required
+                  class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/40 px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label for="edit-payment-method" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Metode Pembayaran <span class="text-rose-600">*</span>
+                </label>
+                <select
+                  id="edit-payment-method"
+                  required
+                  class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  <option value="Tunai">Tunai</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="QRIS">QRIS</option>
+                </select>
+              </div>
+              <div>
+                <label for="edit-submitter-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Nama Pengaju <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  id="edit-submitter-name"
+                  type="text"
+                  required
+                  class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label id="edit-kacab-label" for="edit-kacab-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Nama Kacab <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  id="edit-kacab-name"
+                  type="text"
+                  required
+                  class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label for="edit-vendor-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Nama Vendor <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  id="edit-vendor-name"
+                  type="text"
+                  required
+                  class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/40 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label for="edit-vendor-phone" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  No. Ponsel Vendor <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  id="edit-vendor-phone"
+                  type="tel"
+                  required
+                  class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/40 px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="edit-vendor-address" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Alamat Vendor <span class="text-rose-600">*</span>
+                </label>
+                <textarea
+                  id="edit-vendor-address"
+                  rows="2"
+                  required
+                  class="mt-1.5 block w-full rounded-xl border border-slate-200 bg-slate-50/40 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                ></textarea>
+              </div>
+            </div>
+
+            <!-- Rincian Item -->
+            <div class="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Rincian Item &amp; Bukti Pembayaran
+                  </h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Total dan Grand Total dihitung ulang otomatis.
+                  </p>
+                </div>
+                <button
+                  id="edit-add-item-btn"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+                >
+                  + Tambah Item
+                </button>
+              </div>
+
+              <div id="edit-items-container" class="space-y-3"></div>
+
+              <div
+                class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70"
+              >
+                <span class="text-xs font-bold text-slate-600 dark:text-slate-300">Grand Total Terbaru</span>
+                <span
+                  id="edit-grand-total"
+                  class="font-mono text-base font-bold text-blue-700 dark:text-sky-300"
+                >
+                  Rp 0
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900/60"
+          >
+            <button
+              id="cancel-edit-nota-btn"
+              type="button"
+              class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Batal
+            </button>
+            <button
+              id="edit-nota-save-btn"
+              type="submit"
+              class="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors dark:bg-blue-500 dark:hover:bg-blue-600"
+            >
+              Simpan Perubahan
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -4130,8 +4543,12 @@
         const STORAGE_BRANCH_LOCK_KEY = "nota_manual_branch_locks_v1";
         const STORAGE_DELETED_TICKETS_KEY = "nota_manual_deleted_tickets_v1";
         const STORAGE_DELETED_IDS_KEY = "nota_manual_deleted_ids_v1";
+        const STORAGE_DELETED_RECORDS_KEY = "nota_manual_deleted_records_v1";
+        const STORAGE_RESTORE_BGR_261223_005_KEY = "nota_manual_restored_bgr_261223_005_v1";
+        const STORAGE_PUBLIC_EDIT_COUNTS_KEY = "nota_manual_public_edit_counts_v1";
         const STORAGE_SEEDED_KEY = "nota_manual_seeded_v1";
         const STORAGE_THEME_KEY = "nota_manual_theme_v1";
+        const MAX_PUBLIC_EDITS = 1;
         let activeAdminTab = "ringkasan";
         const MAX_QUOTA = 10;
         const WHATSAPP_TARGET_NUMBER = "6285117497240";
@@ -4207,6 +4624,9 @@
         let cachedInternalLogoDataUrl = null;
         let logoPreloadPromise = null;
         let pendingDeleteSubmissionId = null;
+        let activeEditSubmissionId = null;
+        let activeEditRole = "public";
+        let editDraftItems = [];
         let adminUnlocked = false;
         let isBackgroundSyncRunning = false;
         let backgroundSyncTimerId = null;
@@ -4374,9 +4794,79 @@
           );
         }
 
+        function safeStorageGet(key, fallback) {
+          try {
+            if (typeof localStorage === "undefined") return fallback;
+            const val = localStorage.getItem(key);
+            return val === null ? fallback : val;
+          } catch {
+            return fallback;
+          }
+        }
+
+        function safeStorageSet(key, value) {
+          try {
+            if (typeof localStorage === "undefined") return false;
+            localStorage.setItem(key, value);
+            return true;
+          } catch (err) {
+            console.warn("Gagal menyimpan ke penyimpanan browser:", err);
+            return false;
+          }
+        }
+
+        function generateLocalId(prefix) {
+          const p = prefix || "id";
+          try {
+            if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+              return p + "-" + crypto.randomUUID();
+            }
+          } catch {
+            // Fallback di bawah
+          }
+          return p + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+        }
+
+        function copyTextSafe(text) {
+          const value = String(text || "");
+          if (!value) return Promise.resolve(false);
+          if (
+            typeof navigator !== "undefined" &&
+            navigator.clipboard &&
+            typeof navigator.clipboard.writeText === "function"
+          ) {
+            return navigator.clipboard
+              .writeText(value)
+              .then(() => true)
+              .catch(() => fallbackExecCommandCopy(value));
+          }
+          return Promise.resolve(fallbackExecCommandCopy(value));
+        }
+
+        function fallbackExecCommandCopy(value) {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = value;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.top = "-9999px";
+            ta.style.left = "-9999px";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ta.setSelectionRange(0, value.length);
+            const ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            return Boolean(ok);
+          } catch {
+            return false;
+          }
+        }
+
         function getQuotaCycles() {
           try {
-            const raw = localStorage.getItem(STORAGE_QUOTA_KEY);
+            const raw = safeStorageGet(STORAGE_QUOTA_KEY, null);
             const parsed = raw ? JSON.parse(raw) : {};
             const result = {};
             BRANCHES.forEach((b) => {
@@ -4393,12 +4883,12 @@
         }
 
         function saveQuotaCycles(cycles) {
-          localStorage.setItem(STORAGE_QUOTA_KEY, JSON.stringify(cycles));
+          safeStorageSet(STORAGE_QUOTA_KEY, JSON.stringify(cycles));
         }
 
         function getBranchLocks() {
           try {
-            const raw = localStorage.getItem(STORAGE_BRANCH_LOCK_KEY);
+            const raw = safeStorageGet(STORAGE_BRANCH_LOCK_KEY, null);
             const parsed = raw ? JSON.parse(raw) : {};
             const result = {};
             BRANCHES.forEach((b) => {
@@ -4415,7 +4905,7 @@
         }
 
         function saveBranchLocks(locks) {
-          localStorage.setItem(STORAGE_BRANCH_LOCK_KEY, JSON.stringify(locks));
+          safeStorageSet(STORAGE_BRANCH_LOCK_KEY, JSON.stringify(locks));
         }
 
         function hasBranchQuotaLimit(cabang) {
@@ -4466,18 +4956,12 @@
         }
 
         function saveSubmissions(list) {
-          try {
-            localStorage.setItem(STORAGE_SUBMISSIONS_KEY, JSON.stringify(list));
-            return true;
-          } catch (err) {
-            console.error("Gagal menyimpan ke localStorage:", err);
-            return false;
-          }
+          return safeStorageSet(STORAGE_SUBMISSIONS_KEY, JSON.stringify(list));
         }
 
         function getDeletedTickets() {
           try {
-            const raw = localStorage.getItem(STORAGE_DELETED_TICKETS_KEY);
+            const raw = safeStorageGet(STORAGE_DELETED_TICKETS_KEY, null);
             const parsed = raw ? JSON.parse(raw) : [];
             return Array.isArray(parsed) ? parsed : [];
           } catch {
@@ -4491,13 +4975,13 @@
           const current = getDeletedTickets();
           if (!current.includes(normalized)) {
             current.push(normalized);
-            localStorage.setItem(STORAGE_DELETED_TICKETS_KEY, JSON.stringify(current));
+            safeStorageSet(STORAGE_DELETED_TICKETS_KEY, JSON.stringify(current));
           }
         }
 
         function getDeletedIds() {
           try {
-            const raw = localStorage.getItem(STORAGE_DELETED_IDS_KEY);
+            const raw = safeStorageGet(STORAGE_DELETED_IDS_KEY, null);
             const parsed = raw ? JSON.parse(raw) : [];
             return Array.isArray(parsed) ? parsed : [];
           } catch {
@@ -4511,13 +4995,266 @@
           const current = getDeletedIds();
           if (!current.includes(normalized)) {
             current.push(normalized);
-            localStorage.setItem(STORAGE_DELETED_IDS_KEY, JSON.stringify(current));
+            safeStorageSet(STORAGE_DELETED_IDS_KEY, JSON.stringify(current));
           }
         }
 
-        function getActiveQuotaCount(cabang, submissions, cycles) {
+        function getDeletedRecords() {
+          try {
+            const raw = safeStorageGet(STORAGE_DELETED_RECORDS_KEY, null);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        }
+
+        function addDeletedRecord(record) {
+          if (!record || !record.ticketNumber) return;
+          const current = getDeletedRecords();
+          const id = String(record.id || "").trim();
+          const filtered = id ? current.filter((r) => String(r && r.id) !== id) : current;
+          filtered.unshift({
+            id: id,
+            ticketNumber: String(record.ticketNumber).trim().toUpperCase(),
+            cabang: String(record.cabang || "").trim(),
+            namaPengaju: String(record.namaPengaju || "").trim(),
+            deletedAtIso: String(record.deletedAtIso || new Date().toISOString()),
+            deletedAtText: String(record.deletedAtText || formatApprovalTimestampWIB(new Date())),
+            reason: String(record.reason || "").trim(),
+          });
+          safeStorageSet(STORAGE_DELETED_RECORDS_KEY, JSON.stringify(filtered.slice(0, 500)));
+        }
+
+        function findDeletedRecordsByTicket(deletedRecords, ticketNumber) {
+          const target = String(ticketNumber || "").trim().toUpperCase();
+          if (!target || !Array.isArray(deletedRecords)) return [];
+          return deletedRecords.filter(
+            (rec) => String((rec && rec.ticketNumber) || "").trim().toUpperCase() === target
+          );
+        }
+
+        function getPublicEditCountsMap() {
+          try {
+            const raw = safeStorageGet(STORAGE_PUBLIC_EDIT_COUNTS_KEY, null);
+            const parsed = raw ? JSON.parse(raw) : {};
+            return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+          } catch {
+            return {};
+          }
+        }
+
+        function getPublicEditStoreKey(sub) {
+          if (!sub) return "";
+          if (sub.id && String(sub.id).trim()) return "id:" + String(sub.id).trim();
+          return (
+            "tk:" +
+            String(sub.ticketNumber || "").trim().toUpperCase() +
+            "::" +
+            String(sub.namaPengaju || "").trim().toLowerCase()
+          );
+        }
+
+        function getPersistedPublicEditCount(sub) {
+          if (!sub) return 0;
+          const map = getPublicEditCountsMap();
+          const idKey = getPublicEditStoreKey(sub);
+          const tkKey =
+            "tk:" +
+            String(sub.ticketNumber || "").trim().toUpperCase() +
+            "::" +
+            String(sub.namaPengaju || "").trim().toLowerCase();
+          return Math.max(
+            0,
+            Math.floor(Number(map[idKey]) || 0),
+            Math.floor(Number(map[tkKey]) || 0)
+          );
+        }
+
+        function setPersistedPublicEditCount(sub, nextCount) {
+          if (!sub) return;
+          const map = getPublicEditCountsMap();
+          const val = Math.max(0, Math.floor(Number(nextCount) || 0));
+          const idKey = getPublicEditStoreKey(sub);
+          if (idKey) map[idKey] = Math.max(Math.floor(Number(map[idKey]) || 0), val);
+          safeStorageSet(STORAGE_PUBLIC_EDIT_COUNTS_KEY, JSON.stringify(map));
+        }
+
+        function getPublicEditState(sub, persistedCount) {
+          const fromSub = Math.max(0, Math.floor(Number(sub && sub.publicEditCount) || 0));
+          const fromStore = Math.max(
+            0,
+            Math.floor(
+              Number(persistedCount !== undefined ? persistedCount : getPersistedPublicEditCount(sub)) || 0
+            )
+          );
+          const used = Math.max(fromSub, fromStore);
+          const remaining = Math.max(0, MAX_PUBLIC_EDITS - used);
+          return {
+            allowed: remaining > 0,
+            used: used,
+            remaining: remaining,
+            maxEdits: MAX_PUBLIC_EDITS,
+          };
+        }
+
+        function applySubmissionEdit(sub, patch, editorRole, nowIso, nowText, persistedPublicCount) {
+          const currentPublicState = getPublicEditState(sub, persistedPublicCount);
+          if (editorRole === "public" && !currentPublicState.allowed) {
+            return {
+              ok: false,
+              error:
+                "Batas edit pengaju (1x) sudah digunakan. Hubungi Administrator untuk perubahan lanjutan.",
+            };
+          }
+
+          const nextMetode =
+            patch.metodePembayaran === "Transfer" ||
+            patch.metodePembayaran === "QRIS" ||
+            patch.metodePembayaran === "Tunai"
+              ? patch.metodePembayaran
+              : sub.metodePembayaran;
+
+          const sourceItems =
+            Array.isArray(patch.items) && patch.items.length > 0 ? patch.items : sub.items || [];
+          const normalizedItems = sourceItems.map((it, idx) => {
+            const qty = Math.max(1, Math.floor(Number(it.qty) || 0));
+            const hargaSatuan = Math.max(0, Math.floor(Number(it.hargaSatuan) || 0));
+            return {
+              id: String(it.id || "item-edit-" + (idx + 1)),
+              namaItem: String(it.namaItem || "").trim(),
+              qty: qty,
+              hargaSatuan: hargaSatuan,
+              total: qty * hargaSatuan,
+              buktiNama: it.buktiNama || "",
+              buktiType: it.buktiType || "",
+              buktiBase64: it.buktiBase64 || "",
+              buktiUrl: it.buktiUrl || "",
+            };
+          });
+
+          const grandTotal = normalizedItems.reduce((sum, it) => sum + it.total, 0);
+          const prevAdminEdits = Math.max(0, Math.floor(Number(sub.adminEditCount) || 0));
+
+          return {
+            ok: true,
+            submission: Object.assign({}, sub, {
+              tanggalNota:
+                patch.tanggalNota !== undefined ? String(patch.tanggalNota).trim() : sub.tanggalNota,
+              namaPengaju:
+                patch.namaPengaju !== undefined ? String(patch.namaPengaju).trim() : sub.namaPengaju,
+              namaKacab:
+                patch.namaKacab !== undefined ? String(patch.namaKacab).trim() : sub.namaKacab,
+              namaVendor:
+                patch.namaVendor !== undefined ? String(patch.namaVendor).trim() : sub.namaVendor,
+              alamatVendor:
+                patch.alamatVendor !== undefined
+                  ? String(patch.alamatVendor).trim()
+                  : sub.alamatVendor,
+              noPonselVendor:
+                patch.noPonselVendor !== undefined
+                  ? String(patch.noPonselVendor).trim()
+                  : sub.noPonselVendor,
+              metodePembayaran: nextMetode,
+              items: normalizedItems,
+              grandTotal: grandTotal,
+              publicEditCount:
+                editorRole === "public" ? currentPublicState.used + 1 : currentPublicState.used,
+              adminEditCount: editorRole === "admin" ? prevAdminEdits + 1 : prevAdminEdits,
+              lastEditedAtIso: nowIso,
+              lastEditedAtText: nowText,
+              lastEditedBy: editorRole,
+              editSyncPending: true,
+            }),
+          };
+        }
+
+        function restoreTicketsFromDeletedLists(
+          ticketsToRestore,
+          deletedTickets,
+          deletedIds,
+          deletedRecords
+        ) {
+          const targetSet = new Set(
+            (ticketsToRestore || []).map((t) => String(t || "").trim().toUpperCase()).filter(Boolean)
+          );
+          if (targetSet.size === 0) {
+            return { deletedTickets, deletedIds, deletedRecords, restoredCount: 0 };
+          }
+          const removedIds = new Set();
+          const nextRecords = (deletedRecords || []).filter((rec) => {
+            const t = String((rec && rec.ticketNumber) || "").trim().toUpperCase();
+            if (targetSet.has(t)) {
+              if (rec && rec.id) removedIds.add(String(rec.id).trim());
+              return false;
+            }
+            return true;
+          });
+          const nextTickets = (deletedTickets || []).filter(
+            (t) => !targetSet.has(String(t || "").trim().toUpperCase())
+          );
+          const nextIds = (deletedIds || []).filter((id) => {
+            const raw = String(id || "").trim();
+            if (removedIds.has(raw)) return false;
+            const upper = raw.toUpperCase();
+            for (const target of targetSet) {
+              if (upper.includes(target)) return false;
+            }
+            return true;
+          });
+          const restoredCount =
+            deletedTickets.length - nextTickets.length +
+            (deletedIds.length - nextIds.length) +
+            (deletedRecords.length - nextRecords.length);
+          return {
+            deletedTickets: nextTickets,
+            deletedIds: nextIds,
+            deletedRecords: nextRecords,
+            restoredCount: restoredCount,
+          };
+        }
+
+        function ensureRestoredTickets() {
+          if (safeStorageGet(STORAGE_RESTORE_BGR_261223_005_KEY, null) === "1") return false;
+          const result = restoreTicketsFromDeletedLists(
+            ["BGR-261223-005"],
+            getDeletedTickets(),
+            getDeletedIds(),
+            getDeletedRecords()
+          );
+          safeStorageSet(STORAGE_DELETED_TICKETS_KEY, JSON.stringify(result.deletedTickets));
+          safeStorageSet(STORAGE_DELETED_IDS_KEY, JSON.stringify(result.deletedIds));
+          safeStorageSet(STORAGE_DELETED_RECORDS_KEY, JSON.stringify(result.deletedRecords));
+          safeStorageSet(STORAGE_RESTORE_BGR_261223_005_KEY, "1");
+          return result.restoredCount > 0;
+        }
+
+        function getCurrentYearMonth(refDate) {
+          const d = refDate || new Date();
+          return d.getFullYear() + "-" + pad2(d.getMonth() + 1);
+        }
+
+        function getSubmissionQuotaYearMonth(sub) {
+          if (!sub) return "";
+          const approved = String(sub.approvedAtIso || "").trim();
+          if (/^\d{4}-\d{2}/.test(approved)) return approved.slice(0, 7);
+          const notaDate = String(sub.tanggalNota || "").trim();
+          if (/^\d{4}-\d{2}/.test(notaDate)) return notaDate.slice(0, 7);
+          const created = String(sub.createdAtIso || "").trim();
+          if (/^\d{4}-\d{2}/.test(created)) return created.slice(0, 7);
+          return "";
+        }
+
+        function getActiveQuotaCount(cabang, submissions, cycles, targetYearMonth) {
           const cycle = cycles[cabang] || 1;
-          return submissions.filter((s) => s.cabang === cabang && s.quotaCycle === cycle).length;
+          const ym = targetYearMonth || getCurrentYearMonth();
+          return (submissions || []).filter(
+            (s) =>
+              s.cabang === cabang &&
+              s.quotaCycle === cycle &&
+              s.status === "Disetujui" &&
+              getSubmissionQuotaYearMonth(s) === ym
+          ).length;
         }
 
         function isValidImageSource(src) {
@@ -4618,6 +5355,12 @@
             quotaCycle: sub.quotaCycle,
             branchSeq: sub.branchSeq,
             createdAtIso: sub.createdAtIso,
+            isEdit: Boolean(sub.lastEditedAtIso),
+            publicEditCount: Math.max(0, Math.floor(Number(sub.publicEditCount) || 0)),
+            adminEditCount: Math.max(0, Math.floor(Number(sub.adminEditCount) || 0)),
+            lastEditedBy: sub.lastEditedBy || null,
+            lastEditedAtIso: sub.lastEditedAtIso || null,
+            lastEditedAtText: sub.lastEditedAtText || null,
             proofFiles: proofFiles,
             data: safeData,
           };
@@ -4786,6 +5529,15 @@
             syncStatus: "synced",
             approvalSyncPending: false,
             parafSyncPending: false,
+            editSyncPending: false,
+            publicEditCount: Math.max(0, parseInt(String(raw.publicEditCount ?? 0), 10) || 0),
+            adminEditCount: Math.max(0, parseInt(String(raw.adminEditCount ?? 0), 10) || 0),
+            lastEditedAtIso: raw.lastEditedAtIso ? String(raw.lastEditedAtIso) : null,
+            lastEditedAtText: raw.lastEditedAtText ? String(raw.lastEditedAtText) : null,
+            lastEditedBy:
+              raw.lastEditedBy === "public" || raw.lastEditedBy === "admin"
+                ? raw.lastEditedBy
+                : null,
             lastSyncedAtIso: raw.lastSyncedAtIso ? String(raw.lastSyncedAtIso) : null,
           };
         }
@@ -4897,10 +5649,13 @@
               const keepLocalPending =
                 existing.syncStatus === "local_only" ||
                 existing.approvalSyncPending === true ||
-                existing.parafSyncPending === true;
+                existing.parafSyncPending === true ||
+                existing.editSyncPending === true;
 
-              const mergedItems =
-                remote.items.length > 0
+              const preserveLocalEdit = existing.editSyncPending === true;
+              const mergedItems = preserveLocalEdit
+                ? existing.items
+                : remote.items.length > 0
                   ? remote.items.map((rItem, idx) => {
                       const localItems = existing.items || [];
                       const localMatch =
@@ -4925,10 +5680,29 @@
                     })
                   : existing.items;
 
+              const mergedPublicEditCount = Math.max(
+                Math.floor(Number(existing.publicEditCount) || 0),
+                Math.floor(Number(remote.publicEditCount) || 0)
+              );
+              const mergedAdminEditCount = Math.max(
+                Math.floor(Number(existing.adminEditCount) || 0),
+                Math.floor(Number(remote.adminEditCount) || 0)
+              );
+
               byId.set(
                 matchedId,
                 Object.assign({}, remote, {
                   id: existing.id || remote.id,
+                  tanggalNota: preserveLocalEdit ? existing.tanggalNota : remote.tanggalNota,
+                  namaPengaju: preserveLocalEdit ? existing.namaPengaju : remote.namaPengaju,
+                  namaKacab: preserveLocalEdit ? existing.namaKacab : remote.namaKacab,
+                  namaVendor: preserveLocalEdit ? existing.namaVendor : remote.namaVendor,
+                  alamatVendor: preserveLocalEdit ? existing.alamatVendor : remote.alamatVendor,
+                  noPonselVendor: preserveLocalEdit ? existing.noPonselVendor : remote.noPonselVendor,
+                  metodePembayaran: preserveLocalEdit
+                    ? existing.metodePembayaran
+                    : remote.metodePembayaran,
+                  grandTotal: preserveLocalEdit ? existing.grandTotal : remote.grandTotal,
                   items: mergedItems,
                   parafPengaju: existing.parafSyncPending
                     ? existing.parafPengaju
@@ -4953,6 +5727,18 @@
                     keepLocalPending && existing.syncStatus === "local_only" ? "local_only" : "synced",
                   approvalSyncPending: Boolean(existing.approvalSyncPending),
                   parafSyncPending: Boolean(existing.parafSyncPending),
+                  editSyncPending: Boolean(existing.editSyncPending),
+                  publicEditCount: mergedPublicEditCount,
+                  adminEditCount: mergedAdminEditCount,
+                  lastEditedAtIso: preserveLocalEdit
+                    ? existing.lastEditedAtIso || null
+                    : remote.lastEditedAtIso || existing.lastEditedAtIso || null,
+                  lastEditedAtText: preserveLocalEdit
+                    ? existing.lastEditedAtText || null
+                    : remote.lastEditedAtText || existing.lastEditedAtText || null,
+                  lastEditedBy: preserveLocalEdit
+                    ? existing.lastEditedBy || null
+                    : remote.lastEditedBy || existing.lastEditedBy || null,
                 })
               );
             }
@@ -4996,6 +5782,8 @@
               queue.push({ submission: sub, syncType: "approve_nota" });
             } else if (sub && sub.parafSyncPending === true) {
               queue.push({ submission: sub, syncType: "upload_paraf" });
+            } else if (sub && sub.editSyncPending === true) {
+              queue.push({ submission: sub, syncType: "edit_nota" });
             }
           }
           return queue;
@@ -5041,6 +5829,7 @@
               syncStatus: "synced",
               approvalSyncPending: false,
               parafSyncPending: false,
+              editSyncPending: false,
               lastSyncedAtIso: syncedAtIso,
             });
           });
@@ -5157,10 +5946,10 @@
         }
 
         function seedInitialDataIfNeeded() {
-          if (localStorage.getItem(STORAGE_SEEDED_KEY) === "1") return;
+          if (safeStorageGet(STORAGE_SEEDED_KEY, null) === "1") return;
           const existing = getSubmissions();
           if (existing.length > 0) {
-            localStorage.setItem(STORAGE_SEEDED_KEY, "1");
+            safeStorageSet(STORAGE_SEEDED_KEY, "1");
             return;
           }
           const seedSubmissions = [
@@ -5250,14 +6039,14 @@
           saveSubmissions(seedSubmissions);
           const cycles = getQuotaCycles();
           saveQuotaCycles(cycles);
-          localStorage.setItem(STORAGE_SEEDED_KEY, "1");
+          safeStorageSet(STORAGE_SEEDED_KEY, "1");
         }
 
         // ------------------ Theme Management ------------------
         function applyTheme(theme) {
           const isDark = theme === "dark";
           document.documentElement.classList.toggle("dark", isDark);
-          localStorage.setItem(STORAGE_THEME_KEY, isDark ? "dark" : "light");
+          safeStorageSet(STORAGE_THEME_KEY, isDark ? "dark" : "light");
           const label = document.getElementById("theme-label");
           const icon = document.getElementById("theme-icon");
           if (label) label.textContent = isDark ? "Mode Terang" : "Mode Gelap";
@@ -5269,12 +6058,15 @@
         }
 
         function initTheme() {
-          const saved = localStorage.getItem(STORAGE_THEME_KEY) || "light";
+          const saved = safeStorageGet(STORAGE_THEME_KEY, "light") || "light";
           applyTheme(saved);
-          document.getElementById("theme-toggle-btn").addEventListener("click", () => {
-            const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
-            applyTheme(next);
-          });
+          const toggleBtn = document.getElementById("theme-toggle-btn");
+          if (toggleBtn) {
+            toggleBtn.addEventListener("click", () => {
+              const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+              applyTheme(next);
+            });
+          }
         }
 
         // ------------------ Image Compression / File Reader ------------------
@@ -5706,10 +6498,22 @@
         function renderPrintPreviewContent() {
           if (!lastPrintedSubmission) return;
           const body = document.getElementById("print-preview-modal-body");
+          if (!body) return;
+          const supportsCssZoom =
+            typeof CSS !== "undefined" &&
+            typeof CSS.supports === "function" &&
+            CSS.supports("zoom", "1.1");
+          const zoomStyle = supportsCssZoom
+            ? "zoom: " + previewZoomLevel + ";"
+            : "transform: scale(" +
+              previewZoomLevel +
+              "); transform-origin: top center; margin-bottom: " +
+              Math.max(0, Math.round((previewZoomLevel - 1) * 520)) +
+              "px;";
           body.innerHTML =
-            '<div id="print-preview-zoom-stage" class="mx-auto w-fit" style="zoom: ' +
-            previewZoomLevel +
-            ';">' +
+            '<div id="print-preview-zoom-stage" class="mx-auto w-fit" style="' +
+            zoomStyle +
+            '">' +
             buildPrintableNotaHtml(lastPrintedSubmission) +
             "</div>";
           syncPrintPreviewToolbar();
@@ -5954,13 +6758,13 @@
           const termsQuotaDesc = document.getElementById("terms-quota-desc");
           if (termsQuotaTitle && termsQuotaDesc) {
             if (isPare) {
-              termsQuotaTitle.textContent = "Pengajuan Tanpa Batas Kuota (Cabang Pare):";
+              termsQuotaTitle.textContent = "Pengajuan Tanpa Batas Kuota (Cabang Pare · ∞):";
               termsQuotaDesc.textContent =
-                "Khusus Cabang Pare tidak memiliki batas maksimal pengajuan aktif, kecuali jika akses formulir dikunci sementara oleh Administrator Finance.";
+                "Khusus Cabang Pare memiliki kuota tak terbatas (∞), kecuali jika akses formulir dikunci sementara oleh Administrator Finance.";
             } else {
-              termsQuotaTitle.textContent = "Batas Kuota Pengisian Cabang (10x Aktif):";
+              termsQuotaTitle.textContent = "Batas Kuota Bulanan Cabang (10 Nota Disetujui):";
               termsQuotaDesc.textContent =
-                "Setiap cabang memiliki kuota maksimal 10 kali pengajuan aktif. Apabila kuota penuh, akses formulir terkunci otomatis dan hanya dapat dibuka kembali oleh Administrator Finance.";
+                "Kuota cabang dihitung dari nota yang sudah Disetujui per bulan (maksimal 10/bulan). Tiket yang belum disetujui tidak masuk hitungan. Apabila kuota penuh, akses formulir terkunci otomatis hingga dibuka kembali oleh Administrator Finance.";
             }
           }
 
@@ -6013,15 +6817,22 @@
             progressWrap.classList.toggle("hidden", !hasLimit && !lockState.isLocked);
           }
           statusCount.textContent = hasLimit
-            ? activeCount + " / " + MAX_QUOTA + " terpakai"
-            : activeCount + " pengisian (Tanpa Batas)";
+            ? activeCount + " / " + MAX_QUOTA + " disetujui"
+            : "∞";
+          if (!hasLimit) {
+            statusCount.setAttribute("title", "Kuota tak terbatas");
+            statusCount.setAttribute("aria-label", "Kuota tak terbatas");
+          } else {
+            statusCount.removeAttribute("title");
+            statusCount.removeAttribute("aria-label");
+          }
           progressBar.style.width = pct + "%";
 
           if (lockState.isLocked) {
             const isManual = lockState.reason === "manual";
             statusText.textContent = isManual
               ? "Akses pengisian formulir Cabang " + branch + " sedang dikunci oleh Administrator"
-              : "Kuota pengisian aktif untuk Cabang " + branch + " telah penuh (10/10)";
+              : "Kuota nota disetujui bulan ini untuk Cabang " + branch + " telah penuh (10/10)";
             statusCount.className = "font-mono text-xs font-bold text-rose-700 dark:text-rose-300";
             progressBar.className =
               "h-full rounded-full bg-rose-600 transition-all duration-300 dark:bg-rose-400";
@@ -6031,22 +6842,22 @@
               ? "Akses pengisian formulir untuk Cabang " +
                 branch +
                 " sedang dikunci oleh Administrator. Silakan hubungi Administrator untuk membuka kembali akses pengisian formulir."
-              : "Batas pengisian formulir untuk Cabang " +
+              : "Batas 10 nota disetujui bulan ini untuk Cabang " +
                 branch +
-                " telah mencapai 10 kali. Silakan hubungi Administrator untuk membuka kembali akses pengisian formulir.";
+                " telah tercapai. Silakan hubungi Administrator untuk membuka kembali akses pengisian formulir.";
             lockedAlert.classList.remove("hidden");
             formEl.classList.add("hidden");
           } else {
-            const nextFill = activeCount + 1;
             statusText.textContent = hasLimit
-              ? "Pengisian ke-" +
-                nextFill +
-                " dari maksimal 10 pengisian aktif untuk Cabang " +
-                branch
-              : "Pengisian ke-" + nextFill + " untuk Cabang " + branch + " (tanpa batas maksimal)";
+              ? "Kuota disetujui bulan ini Cabang " +
+                branch +
+                ": " +
+                activeCount +
+                "/10 (tiket belum disetujui tidak dihitung)"
+              : "Status kuota Cabang " + branch + ": ∞";
             statusCount.className = hasLimit
               ? "font-mono text-xs font-bold text-blue-700 dark:text-sky-300"
-              : "font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300";
+              : "font-mono text-base font-extrabold leading-none text-emerald-700 dark:text-emerald-300";
             progressBar.className =
               "h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-sky-400";
             statusCard.className =
@@ -6634,17 +7445,22 @@
             if (progressWrapAfter) {
               progressWrapAfter.classList.toggle("hidden", !hasLimitAfter);
             }
-            document.getElementById("quota-status-count").textContent = hasLimitAfter
-              ? newActiveCount + " / " + MAX_QUOTA + " terpakai"
-              : newActiveCount + " pengisian (Tanpa Batas)";
+            const quotaCountEl = document.getElementById("quota-status-count");
+            quotaCountEl.textContent = hasLimitAfter
+              ? newActiveCount + " / " + MAX_QUOTA + " disetujui"
+              : "∞";
+            if (!hasLimitAfter) {
+              quotaCountEl.setAttribute("title", "Kuota tak terbatas");
+              quotaCountEl.setAttribute("aria-label", "Kuota tak terbatas");
+            }
             document.getElementById("quota-progress-bar").style.width =
               (hasLimitAfter ? Math.min(100, Math.round((newActiveCount / MAX_QUOTA) * 100)) : 100) +
               "%";
             document.getElementById("quota-status-text").textContent = hasLimitAfter
               ? newActiveCount >= MAX_QUOTA
-                ? "Kuota pengisian aktif untuk Cabang " + cabang + " telah penuh (10/10)"
-                : "Kuota aktif Cabang " + cabang + ": " + newActiveCount + " dari 10 pengisian terpakai"
-              : "Total pengisian aktif Cabang " + cabang + ": " + newActiveCount + " (tanpa batas maksimal)";
+                ? "Kuota nota disetujui bulan ini untuk Cabang " + cabang + " telah penuh (10/10)"
+                : "Kuota disetujui bulan ini Cabang " + cabang + ": " + newActiveCount + "/10 (tiket belum disetujui tidak dihitung)"
+              : "Status kuota Cabang " + cabang + ": ∞";
 
             activeTicketForPrint = newRecord.ticketNumber;
             activeSubmissionIdForPrint = newRecord.id;
@@ -6654,13 +7470,13 @@
           document.getElementById("copy-ticket-btn").addEventListener("click", async () => {
             const ticket = document.getElementById("confirm-ticket-number").textContent.trim();
             const btn = document.getElementById("copy-ticket-btn");
-            try {
-              await navigator.clipboard.writeText(ticket);
+            const copied = await copyTextSafe(ticket);
+            if (copied) {
               btn.textContent = "Tersalin!";
               setTimeout(() => {
                 btn.textContent = "Salin Nomor Tiket";
               }, 1800);
-            } catch {
+            } else {
               btn.textContent = ticket;
             }
           });
@@ -6668,13 +7484,13 @@
           document.getElementById("copy-wa-msg-btn").addEventListener("click", async () => {
             const waMsg = document.getElementById("confirm-wa-preview").textContent;
             const btn = document.getElementById("copy-wa-msg-btn");
-            try {
-              await navigator.clipboard.writeText(waMsg);
+            const copied = await copyTextSafe(waMsg);
+            if (copied) {
               btn.textContent = "Pesan Tersalin!";
               setTimeout(() => {
                 btn.textContent = "Salin Pesan";
               }, 1800);
-            } catch {
+            } else {
               btn.textContent = "Gagal Salin";
             }
           });
@@ -6747,6 +7563,40 @@
             statusBadge.className =
               "inline-flex items-center rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300";
             approvedTimeEl.classList.add("hidden");
+          }
+
+          const editBtn = document.getElementById("tab-b-edit-btn");
+          const editMetaEl = document.getElementById("tab-b-edit-meta");
+          const editState = getPublicEditState(sub);
+          if (editBtn) {
+            editBtn.disabled = !editState.allowed;
+            editBtn.setAttribute("aria-disabled", String(!editState.allowed));
+            editBtn.title = editState.allowed
+              ? "Edit nota (tersisa 1x kesempatan)"
+              : "Batas edit pengaju sudah digunakan (1/1)";
+            editBtn.setAttribute(
+              "aria-label",
+              editState.allowed
+                ? "Edit pengajuan nota (tersisa 1x kesempatan)"
+                : "Edit tidak tersedia — batas edit pengaju 1/1 telah digunakan"
+            );
+          }
+          if (editMetaEl) {
+            const parts = [];
+            parts.push(
+              editState.allowed
+                ? "Batas edit pengaju: tersisa 1x"
+                : "Batas edit pengaju telah digunakan (1/1)"
+            );
+            if (sub.lastEditedAtText) {
+              const actorLabel =
+                sub.lastEditedBy === "admin" ? "Administrator" : "Pengaju";
+              parts.push("Terakhir diedit " + actorLabel + " · " + sub.lastEditedAtText);
+            }
+            if (sub.editSyncPending) {
+              parts.push("Menunggu sinkronisasi perubahan...");
+            }
+            editMetaEl.textContent = parts.join(" · ");
           }
 
           renderTabBParafControls(sub);
@@ -6870,15 +7720,42 @@
           });
         }
 
+        function buildDeletedNoticeHtml(ticket, deletedMatches) {
+          const latest = deletedMatches[0] || {};
+          const metaParts = [];
+          if (latest.cabang) metaParts.push("Cabang " + escapeHtml(latest.cabang));
+          if (latest.namaPengaju) metaParts.push("Pengaju: " + escapeHtml(latest.namaPengaju));
+          if (latest.deletedAtText) metaParts.push("Dihapus pada: " + escapeHtml(latest.deletedAtText));
+          const reasonHtml = latest.reason
+            ? '<p class="mt-1 font-semibold">Keterangan Admin: ' + escapeHtml(latest.reason) + "</p>"
+            : "";
+          return (
+            '<p class="font-bold text-rose-800 dark:text-rose-200">Tiket ' +
+            escapeHtml(ticket) +
+            " telah dihapus oleh Administrator di aplikasi.</p>" +
+            (metaParts.length > 0
+              ? '<p class="mt-1 opacity-90">' + metaParts.join(" &middot; ") + "</p>"
+              : "") +
+            reasonHtml +
+            '<p class="mt-1.5 text-[11px] opacity-85">Data arsip pada Google Sheets tetap tersimpan dan tidak dihapus. Silakan hubungi Admin Finance apabila memerlukan konfirmasi lebih lanjut.</p>'
+          );
+        }
+
         async function lookupTicketAndRender(rawTicket, preferredSubId) {
           const ticket = String(rawTicket || "").trim().toUpperCase();
           const notFoundEl = document.getElementById("ticket-not-found-alert");
+          const deletedNoticeEl = document.getElementById("tab-b-deleted-notice");
           const emptyEl = document.getElementById("tab-b-empty-state");
           const resultEl = document.getElementById("tab-b-result-container");
           const pickerEl = document.getElementById("tab-b-duplicate-picker");
           const checkBtn = document.getElementById("check-ticket-btn");
 
           notFoundEl.classList.add("hidden");
+          notFoundEl.innerHTML = "";
+          if (deletedNoticeEl) {
+            deletedNoticeEl.classList.add("hidden");
+            deletedNoticeEl.innerHTML = "";
+          }
           if (pickerEl) pickerEl.classList.add("hidden");
           if (!ticket) {
             resultEl.classList.add("hidden");
@@ -6891,11 +7768,14 @@
             checkBtn.textContent = "Memeriksa...";
           }
 
+          const deletedMatches = findDeletedRecordsByTicket(getDeletedRecords(), ticket);
+          const isTicketFullyDeleted = getDeletedTickets().includes(ticket);
+
           try {
-            if (isAppsScriptConfigured()) {
+            if (isAppsScriptConfigured() && !isTicketFullyDeleted) {
               await syncSubmissionsFromAppsScript(
                 { action: "get_ticket", ticketNumber: ticket },
-                { ignoreDeleted: true }
+                { ignoreDeleted: false }
               );
             }
           } finally {
@@ -6910,12 +7790,30 @@
           if (matches.length === 0) {
             resultEl.classList.add("hidden");
             emptyEl.classList.add("hidden");
-            notFoundEl.textContent =
-              'Nomor tiket "' +
-              ticket +
-              '" tidak ditemukan. Periksa kembali penulisan nomor tiket Anda.';
+            if (deletedMatches.length > 0 || isTicketFullyDeleted) {
+              notFoundEl.className =
+                "mt-4 rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3.5 text-xs leading-relaxed text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/35 dark:text-rose-200";
+              notFoundEl.innerHTML = buildDeletedNoticeHtml(
+                ticket,
+                deletedMatches.length > 0
+                  ? deletedMatches
+                  : [{ ticketNumber: ticket, cabang: "", namaPengaju: "", deletedAtText: "", reason: "" }]
+              );
+            } else {
+              notFoundEl.className =
+                "mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200";
+              notFoundEl.textContent =
+                'Nomor tiket "' +
+                ticket +
+                '" tidak ditemukan. Periksa kembali penulisan nomor tiket Anda.';
+            }
             notFoundEl.classList.remove("hidden");
             return;
+          }
+
+          if (deletedMatches.length > 0 && deletedNoticeEl) {
+            deletedNoticeEl.innerHTML = buildDeletedNoticeHtml(ticket, deletedMatches);
+            deletedNoticeEl.classList.remove("hidden");
           }
 
           const selectedSub =
@@ -6974,6 +7872,14 @@
             .addEventListener("click", () => {
               void updateTicketParaf("kacab", null);
             });
+
+          const tabBEditBtn = document.getElementById("tab-b-edit-btn");
+          if (tabBEditBtn) {
+            tabBEditBtn.addEventListener("click", () => {
+              const sub = findActiveTabBSubmission();
+              if (sub) openEditNotaModal(sub, "public");
+            });
+          }
 
           document.getElementById("tab-b-preview-modal-btn").addEventListener("click", () => {
             const sub = findActiveTabBSubmission();
@@ -7552,8 +8458,12 @@
                 '  <span class="font-semibold truncate">' +
                 escapeHtml(branch) +
                 "</span>" +
-                '  <span class="font-mono font-bold shrink-0">' +
-                (hasLimit ? count + "/" + MAX_QUOTA : count + " (Tanpa Batas)") +
+                '  <span class="font-mono font-bold shrink-0' +
+                (hasLimit ? "" : " text-base leading-none text-emerald-700 dark:text-emerald-300") +
+                '"' +
+                (hasLimit ? "" : ' title="Kuota tak terbatas" aria-label="Kuota tak terbatas"') +
+                ">" +
+                (hasLimit ? count + "/" + MAX_QUOTA : "∞") +
                 "</span>" +
                 "</div>"
               );
@@ -7607,7 +8517,7 @@
                 : "Terkunci (10/10)"
               : hasLimit
                 ? "Aktif"
-                : "Tanpa Batas";
+                : "∞";
             const statusCls = isLocked
               ? "text-rose-700 dark:text-rose-400"
               : "text-emerald-700 dark:text-emerald-400";
@@ -7633,9 +8543,13 @@
               BRANCH_CODES[branch] +
               "</span>" +
               "    </div>" +
-              '    <span class="text-[11px] font-bold shrink-0 ' +
+              '    <span class="' +
+              (!hasLimit && !isLocked ? "text-base leading-none" : "text-[11px]") +
+              " font-bold shrink-0 " +
               statusCls +
-              '">' +
+              '"' +
+              (!hasLimit && !isLocked ? ' title="Kuota tak terbatas" aria-label="Kuota tak terbatas"' : "") +
+              ">" +
               statusText +
               "</span>" +
               "  </div>" +
@@ -7647,8 +8561,12 @@
               pct +
               '%"></div>' +
               "    </div>" +
-              '    <span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-100 shrink-0">' +
-              (hasLimit ? count + "/" + MAX_QUOTA : count + " Nota") +
+              '    <span class="font-mono font-bold text-slate-800 dark:text-slate-100 shrink-0 ' +
+              (hasLimit ? "text-xs" : "text-sm leading-none") +
+              '"' +
+              (hasLimit ? "" : ' title="Kuota tak terbatas" aria-label="Kuota tak terbatas"') +
+              ">" +
+              (hasLimit ? count + "/" + MAX_QUOTA : "∞") +
               "</span>" +
               "  </div>" +
               '  <div class="mt-3 grid grid-cols-2 gap-2">' +
@@ -7784,7 +8702,7 @@
 
               return (
                 '<tr class="align-top hover:bg-sky-50/40 dark:hover:bg-slate-800/40 transition-colors">' +
-                '  <td class="px-4 py-3.5 whitespace-nowrap">' +
+                '  <td class="px-3 py-3.5 whitespace-nowrap">' +
                 '    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">' +
                 escapeHtml(s.cabang) +
                 "</div>" +
@@ -7810,7 +8728,7 @@
                 escapeHtml(s.namaKacab || "-") +
                 "</span></div>" +
                 "  </td>" +
-                '  <td class="px-4 py-3.5 min-w-48">' +
+                '  <td class="px-3 py-3.5">' +
                 '    <div class="text-sm font-bold text-slate-900 dark:text-slate-100">' +
                 escapeHtml(s.namaVendor) +
                 "</div>" +
@@ -7824,25 +8742,40 @@
                 escapeHtml(s.metodePembayaran) +
                 "</div>" +
                 "  </td>" +
-                '  <td class="px-4 py-3.5 min-w-64">' +
+                '  <td class="px-3 py-3.5">' +
                 '    <ul class="space-y-1.5">' +
                 itemListHtml +
                 "</ul>" +
                 "  </td>" +
-                '  <td class="px-4 py-3.5 text-right whitespace-nowrap font-mono text-sm font-bold text-slate-900 dark:text-slate-100">' +
+                '  <td class="px-3 py-3.5 text-right whitespace-nowrap font-mono text-sm font-bold text-slate-900 dark:text-slate-100">' +
                 escapeHtml(formatRupiah(s.grandTotal)) +
                 "  </td>" +
-                '  <td class="px-4 py-3.5 min-w-44">' +
+                '  <td class="px-3 py-3.5 whitespace-nowrap">' +
                 statusBlock +
                 "  </td>" +
-                '  <td class="px-4 py-3.5 text-right whitespace-nowrap">' +
-                '    <div class="inline-flex flex-wrap items-center justify-end gap-2">' +
+                '  <td class="px-3 py-3.5 text-right whitespace-nowrap align-top">' +
+                '    <div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">' +
+                '      <button type="button" data-admin-edit-id="' +
+                escapeHtml(s.id) +
+                '" aria-label="Edit pengajuan ' +
+                escapeHtml(s.ticketNumber) +
+                '" title="Edit pengajuan (tanpa batas untuk Admin)" class="admin-icon-btn inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-blue-700 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700">' +
+                '        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path><path d="m15 5 4 4"></path></svg>' +
+                "      </button>" +
                 '      <button type="button" data-admin-print-id="' +
                 escapeHtml(s.id) +
-                '" class="rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-sky-50 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700">Pratinjau Cetak</button>' +
+                '" aria-label="Pratinjau cetak ' +
+                escapeHtml(s.ticketNumber) +
+                '" title="Pratinjau Cetak" class="admin-icon-btn inline-flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-white text-blue-700 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700">' +
+                '        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg>' +
+                "      </button>" +
                 '      <button type="button" data-admin-delete-id="' +
                 escapeHtml(s.id) +
-                '" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50">Hapus</button>' +
+                '" aria-label="Hapus pengajuan ' +
+                escapeHtml(s.ticketNumber) +
+                '" title="Hapus dari aplikasi (arsip Google Sheets tetap aman)" class="admin-icon-btn inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 transition-colors dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50">' +
+                '        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>' +
+                "      </button>" +
                 "    </div>" +
                 "  </td>" +
                 "</tr>"
@@ -7908,6 +8841,14 @@
                   saveSubmissions(latest);
                 }
               }
+            });
+          });
+
+          tbody.querySelectorAll("[data-admin-edit-id]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const subId = btn.getAttribute("data-admin-edit-id");
+              const sub = getSubmissions().find((x) => x.id === subId);
+              if (sub) openEditNotaModal(sub, "admin");
             });
           });
 
@@ -8200,12 +9141,256 @@
         }
 
         // ------------------ Modals & Bootstrap ------------------
+        // ------------------ Edit Nota Modal (Public 1x / Admin Unlimited) ------------------
+        function showEditModalError(msg) {
+          const el = document.getElementById("edit-modal-error");
+          if (!el) return;
+          if (!msg) {
+            el.classList.add("hidden");
+            el.textContent = "";
+            return;
+          }
+          el.textContent = msg;
+          el.classList.remove("hidden");
+        }
+
+        function updateEditGrandTotal() {
+          const grand = editDraftItems.reduce(
+            (sum, it) => sum + (Number(it.qty) || 0) * (Number(it.hargaSatuan) || 0),
+            0
+          );
+          const el = document.getElementById("edit-grand-total");
+          if (el) el.textContent = formatRupiah(grand);
+        }
+
+        function renderEditItems() {
+          const container = document.getElementById("edit-items-container");
+          if (!container) return;
+          container.innerHTML = editDraftItems
+            .map((it, idx) => {
+              const canDelete = editDraftItems.length > 1;
+              const priceText = it.hargaSatuan > 0 ? formatThousands(it.hargaSatuan) : "";
+              const total = (Number(it.qty) || 0) * (Number(it.hargaSatuan) || 0);
+              const hasExistingProof = Boolean(it.buktiNama || it.buktiUrl || it.buktiBase64);
+              const proofLabel = it.buktiNama || (it.buktiUrl ? "Bukti tersimpan di Google Drive" : "");
+              const proofBar = hasExistingProof
+                ? '<div class="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800">' +
+                  '<span class="truncate font-medium text-blue-700 dark:text-sky-300">' +
+                  escapeHtml(proofLabel) +
+                  "</span>" +
+                  '<button type="button" data-edit-remove-proof="' +
+                  escapeHtml(it.id) +
+                  '" class="shrink-0 font-bold text-rose-600 hover:underline dark:text-rose-400">Hapus</button>' +
+                  "</div>"
+                : "";
+
+              return (
+                '<div data-edit-item-id="' +
+                escapeHtml(it.id) +
+                '" class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">' +
+                '  <div class="mb-2.5 flex items-center justify-between gap-2">' +
+                '    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">Item #' +
+                (idx + 1) +
+                "</span>" +
+                (canDelete
+                  ? '<button type="button" data-edit-delete-item="' +
+                    escapeHtml(it.id) +
+                    '" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300">Hapus Baris</button>'
+                  : "") +
+                "  </div>" +
+                '  <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">' +
+                '    <div class="sm:col-span-4">' +
+                '      <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Nama Item *</label>' +
+                '      <input data-edit-field="namaItem" data-edit-id="' +
+                escapeHtml(it.id) +
+                '" type="text" required value="' +
+                escapeHtml(it.namaItem) +
+                '" class="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" />' +
+                "    </div>" +
+                '    <div class="sm:col-span-2">' +
+                '      <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Qty *</label>' +
+                '      <input data-edit-field="qty" data-edit-id="' +
+                escapeHtml(it.id) +
+                '" type="number" min="1" step="1" required value="' +
+                escapeHtml(it.qty) +
+                '" class="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" />' +
+                "    </div>" +
+                '    <div class="sm:col-span-3">' +
+                '      <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Harga Satuan (Rp) *</label>' +
+                '      <input data-edit-field="hargaSatuan" data-edit-id="' +
+                escapeHtml(it.id) +
+                '" type="text" inputmode="numeric" required value="' +
+                escapeHtml(priceText) +
+                '" class="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" />' +
+                "    </div>" +
+                '    <div class="sm:col-span-3">' +
+                '      <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Total</label>' +
+                '      <input id="edit-item-total-' +
+                escapeHtml(it.id) +
+                '" type="text" readonly tabindex="-1" value="' +
+                escapeHtml(formatRupiah(total)) +
+                '" class="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-100/80 px-3 py-2 text-xs font-mono font-bold text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300" />' +
+                "    </div>" +
+                '    <div class="sm:col-span-12">' +
+                '      <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Ganti / Unggah Bukti Pembayaran (Hanya Gambar)</label>' +
+                '      <input data-edit-field="bukti" data-edit-id="' +
+                escapeHtml(it.id) +
+                '" type="file" accept="image/*" class="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-blue-700 dark:text-slate-300 dark:file:bg-blue-500" />' +
+                proofBar +
+                "    </div>" +
+                "  </div>" +
+                "</div>"
+              );
+            })
+            .join("");
+
+          container.querySelectorAll('[data-edit-field="namaItem"]').forEach((input) => {
+            input.addEventListener("input", (e) => {
+              const item = editDraftItems.find((x) => x.id === e.target.getAttribute("data-edit-id"));
+              if (item) item.namaItem = e.target.value;
+            });
+          });
+          container.querySelectorAll('[data-edit-field="qty"]').forEach((input) => {
+            input.addEventListener("input", (e) => {
+              const item = editDraftItems.find((x) => x.id === e.target.getAttribute("data-edit-id"));
+              if (!item) return;
+              item.qty = Math.max(0, parseInt(e.target.value, 10) || 0);
+              item.total = item.qty * item.hargaSatuan;
+              const totEl = document.getElementById("edit-item-total-" + item.id);
+              if (totEl) totEl.value = formatRupiah(item.total);
+              updateEditGrandTotal();
+            });
+          });
+          container.querySelectorAll('[data-edit-field="hargaSatuan"]').forEach((input) => {
+            input.addEventListener("input", (e) => {
+              const item = editDraftItems.find((x) => x.id === e.target.getAttribute("data-edit-id"));
+              if (!item) return;
+              const numVal = parseRupiahDigits(e.target.value);
+              item.hargaSatuan = numVal;
+              e.target.value = numVal > 0 ? formatThousands(numVal) : "";
+              item.total = item.qty * item.hargaSatuan;
+              const totEl = document.getElementById("edit-item-total-" + item.id);
+              if (totEl) totEl.value = formatRupiah(item.total);
+              updateEditGrandTotal();
+            });
+          });
+          container.querySelectorAll('[data-edit-field="bukti"]').forEach((input) => {
+            input.addEventListener("change", async (e) => {
+              const file = e.target.files && e.target.files[0];
+              if (!file) return;
+              const item = editDraftItems.find((x) => x.id === e.target.getAttribute("data-edit-id"));
+              if (!item) return;
+              try {
+                const dataUrl = await readFileAsDataUrl(file);
+                item.buktiNama = file.name;
+                item.buktiType = file.type;
+                item.buktiBase64 = dataUrl;
+                item.buktiUrl = "";
+                showEditModalError("");
+                renderEditItems();
+              } catch (err) {
+                showEditModalError(err.message || "Gagal memproses file bukti.");
+                e.target.value = "";
+              }
+            });
+          });
+          container.querySelectorAll("[data-edit-remove-proof]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const item = editDraftItems.find(
+                (x) => x.id === btn.getAttribute("data-edit-remove-proof")
+              );
+              if (!item) return;
+              item.buktiNama = "";
+              item.buktiType = "";
+              item.buktiBase64 = "";
+              item.buktiUrl = "";
+              renderEditItems();
+            });
+          });
+          container.querySelectorAll("[data-edit-delete-item]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              if (editDraftItems.length <= 1) return;
+              const idToRemove = btn.getAttribute("data-edit-delete-item");
+              editDraftItems = editDraftItems.filter((x) => x.id !== idToRemove);
+              renderEditItems();
+            });
+          });
+
+          updateEditGrandTotal();
+        }
+
+        function openEditNotaModal(sub, role) {
+          if (!sub) return;
+          const modal = document.getElementById("edit-nota-modal");
+          if (!modal) return;
+          const normalizedRole = role === "admin" ? "admin" : "public";
+          if (normalizedRole === "public" && !getPublicEditState(sub).allowed) {
+            return;
+          }
+
+          activeEditSubmissionId = sub.id;
+          activeEditRole = normalizedRole;
+          editDraftItems = (Array.isArray(sub.items) && sub.items.length > 0
+            ? sub.items
+            : [createBlankItem()]
+          ).map((it) => Object.assign({}, it));
+
+          const roleNote = document.getElementById("edit-modal-role-note");
+          const warnEl = document.getElementById("edit-public-limit-warning");
+          if (roleNote) {
+            roleNote.textContent =
+              normalizedRole === "admin"
+                ? "Mode Administrator · Edit tanpa batas (tidak mengurangi kuota edit pengaju)."
+                : "Mode Staf Pengaju · Kesempatan edit tersisa 1x untuk tiket ini.";
+          }
+          if (warnEl) {
+            warnEl.classList.toggle("hidden", normalizedRole !== "public");
+          }
+
+          document.getElementById("edit-summary-ticket").textContent = sub.ticketNumber || "-";
+          document.getElementById("edit-summary-branch").textContent = sub.cabang || "-";
+          document.getElementById("edit-summary-status").textContent = sub.status || "-";
+
+          const roleLabel = getApproverRoleLabel(sub.cabang);
+          const kacabLabel = document.getElementById("edit-kacab-label");
+          if (kacabLabel) {
+            kacabLabel.innerHTML =
+              "Nama " + escapeHtml(roleLabel) + ' <span class="text-rose-600">*</span>';
+          }
+
+          document.getElementById("edit-nota-date").value = String(sub.tanggalNota || "").slice(0, 10);
+          document.getElementById("edit-payment-method").value = sub.metodePembayaran || "Tunai";
+          document.getElementById("edit-submitter-name").value = sub.namaPengaju || "";
+          document.getElementById("edit-kacab-name").value = sub.namaKacab || "";
+          document.getElementById("edit-vendor-name").value = sub.namaVendor || "";
+          document.getElementById("edit-vendor-phone").value = sub.noPonselVendor || "";
+          document.getElementById("edit-vendor-address").value = sub.alamatVendor || "";
+
+          showEditModalError("");
+          renderEditItems();
+
+          modal.classList.remove("hidden");
+          modal.classList.add("flex");
+        }
+
+        function closeEditNotaModal() {
+          activeEditSubmissionId = null;
+          editDraftItems = [];
+          const modal = document.getElementById("edit-nota-modal");
+          if (!modal) return;
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+          showEditModalError("");
+        }
+
         function openAdminDeleteModal(sub) {
           const modal = document.getElementById("admin-delete-modal");
           if (!modal) return;
           pendingDeleteSubmissionId = sub.id;
           document.getElementById("admin-delete-ticket-label").textContent = sub.ticketNumber;
           document.getElementById("admin-delete-branch-label").textContent = "Cabang " + sub.cabang;
+          const reasonInput = document.getElementById("admin-delete-reason-input");
+          if (reasonInput) reasonInput.value = "";
           modal.classList.remove("hidden");
           modal.classList.add("flex");
         }
@@ -8214,6 +9399,8 @@
           pendingDeleteSubmissionId = null;
           const modal = document.getElementById("admin-delete-modal");
           if (!modal) return;
+          const reasonInput = document.getElementById("admin-delete-reason-input");
+          if (reasonInput) reasonInput.value = "";
           modal.classList.add("hidden");
           modal.classList.remove("flex");
         }
@@ -8246,6 +9433,161 @@
             if (e.target.id === "proof-preview-modal") closeProofModal();
           });
 
+          // Edit Modal Wiring
+          const closeEditBtn = document.getElementById("close-edit-modal-btn");
+          const cancelEditBtn = document.getElementById("cancel-edit-nota-btn");
+          const editModal = document.getElementById("edit-nota-modal");
+          const editAddItemBtn = document.getElementById("edit-add-item-btn");
+          const editForm = document.getElementById("edit-nota-form");
+
+          if (closeEditBtn) closeEditBtn.addEventListener("click", closeEditNotaModal);
+          if (cancelEditBtn) cancelEditBtn.addEventListener("click", closeEditNotaModal);
+          if (editModal) {
+            editModal.addEventListener("click", (e) => {
+              if (e.target.id === "edit-nota-modal") closeEditNotaModal();
+            });
+          }
+          if (editAddItemBtn) {
+            editAddItemBtn.addEventListener("click", () => {
+              editDraftItems.push({
+                id: generateLocalId("item"),
+                namaItem: "",
+                qty: 1,
+                hargaSatuan: 0,
+                total: 0,
+                buktiNama: "",
+                buktiType: "",
+                buktiBase64: "",
+                buktiUrl: "",
+              });
+              renderEditItems();
+            });
+          }
+          if (editForm) {
+            editForm.addEventListener("submit", async (e) => {
+              e.preventDefault();
+              showEditModalError("");
+              if (!activeEditSubmissionId) return;
+
+              const list = getSubmissions();
+              const idx = list.findIndex((x) => x.id === activeEditSubmissionId);
+              if (idx === -1) {
+                showEditModalError("Data pengajuan tidak ditemukan.");
+                return;
+              }
+              const target = list[idx];
+
+              const tanggalNota = document.getElementById("edit-nota-date").value.trim();
+              const metodePembayaran = document.getElementById("edit-payment-method").value.trim();
+              const namaPengaju = document.getElementById("edit-submitter-name").value.trim();
+              const namaKacab = document.getElementById("edit-kacab-name").value.trim();
+              const namaVendor = document.getElementById("edit-vendor-name").value.trim();
+              const noPonselVendor = document.getElementById("edit-vendor-phone").value.trim();
+              const alamatVendor = document.getElementById("edit-vendor-address").value.trim();
+
+              if (!tanggalNota || !namaPengaju || !namaKacab || !namaVendor || !noPonselVendor || !alamatVendor) {
+                showEditModalError("Semua kolom identitas & vendor wajib diisi.");
+                return;
+              }
+              for (let i = 0; i < editDraftItems.length; i++) {
+                const it = editDraftItems[i];
+                if (!String(it.namaItem || "").trim()) {
+                  showEditModalError("Nama Item pada baris #" + (i + 1) + " wajib diisi.");
+                  return;
+                }
+                if (!it.qty || it.qty < 1) {
+                  showEditModalError("Qty pada baris #" + (i + 1) + " minimal 1.");
+                  return;
+                }
+                if (!it.hargaSatuan || it.hargaSatuan <= 0) {
+                  showEditModalError("Harga Satuan pada baris #" + (i + 1) + " wajib lebih dari Rp 0.");
+                  return;
+                }
+              }
+
+              const now = new Date();
+              const result = applySubmissionEdit(
+                target,
+                {
+                  tanggalNota: tanggalNota,
+                  metodePembayaran: metodePembayaran,
+                  namaPengaju: namaPengaju,
+                  namaKacab: namaKacab,
+                  namaVendor: namaVendor,
+                  noPonselVendor: noPonselVendor,
+                  alamatVendor: alamatVendor,
+                  items: editDraftItems,
+                },
+                activeEditRole,
+                now.toISOString(),
+                formatApprovalTimestampWIB(now),
+                getPersistedPublicEditCount(target)
+              );
+
+              if (!result.ok) {
+                showEditModalError(result.error);
+                return;
+              }
+
+              const updatedSub = result.submission;
+              const nextList = list.slice();
+              nextList[idx] = updatedSub;
+              if (!saveSubmissions(nextList)) {
+                showEditModalError(
+                  "Penyimpanan browser penuh. Perkecil ukuran gambar bukti dan coba kembali."
+                );
+                return;
+              }
+
+              if (activeEditRole === "public") {
+                setPersistedPublicEditCount(updatedSub, updatedSub.publicEditCount);
+              }
+
+              const savedRole = activeEditRole;
+              closeEditNotaModal();
+
+              if (savedRole === "admin" || activeAppMode === "admin") {
+                renderAdminDashboard();
+              } else {
+                const matches = getSubmissions().filter(
+                  (m) => m.ticketNumber.toUpperCase() === updatedSub.ticketNumber.toUpperCase()
+                );
+                renderTabBDuplicatePicker(matches, updatedSub.id);
+                renderTabBMatchedSubmission(updatedSub);
+              }
+
+              if (isAppsScriptConfigured()) {
+                const syncKey = "edit_nota:" + updatedSub.id;
+                inFlightSyncKeys.add(syncKey);
+                try {
+                  const prepared = await prepareSubmissionForSheetsAsync(updatedSub, 43500);
+                  const syncRes = await postToAppsScript(buildSubmitNotaPayload(updatedSub, prepared));
+                  if (syncRes.ok && syncRes.mode === "online") {
+                    const latest = markSubmissionSyncedInList(
+                      getSubmissions(),
+                      updatedSub.id,
+                      new Date().toISOString(),
+                      {
+                        ticketNumber: syncRes.data && syncRes.data.ticketNumber,
+                        branchSeq: syncRes.data && syncRes.data.branchSeq,
+                        items: syncRes.data && syncRes.data.items,
+                      }
+                    );
+                    saveSubmissions(latest);
+                    const refreshed = latest.find((x) => x.id === updatedSub.id);
+                    if (refreshed && activeAppMode === "public" && activeSubmissionIdForPrint === refreshed.id) {
+                      renderTabBMatchedSubmission(refreshed);
+                    } else if (activeAppMode === "admin") {
+                      renderAdminDashboard();
+                    }
+                  }
+                } finally {
+                  inFlightSyncKeys.delete(syncKey);
+                }
+              }
+            });
+          }
+
           const cancelDeleteBtn = document.getElementById("cancel-admin-delete-btn");
           const confirmDeleteBtn = document.getElementById("confirm-admin-delete-btn");
           const deleteModal = document.getElementById("admin-delete-modal");
@@ -8260,10 +9602,22 @@
           if (confirmDeleteBtn) {
             confirmDeleteBtn.addEventListener("click", () => {
               if (!pendingDeleteSubmissionId) return;
-              // Hanya hapus data dari localStorage; JANGAN kirim permintaan hapus ke Google Sheets
+              // Hanya hapus data dari aplikasi/localStorage; JANGAN kirim permintaan hapus ke Google Sheets
               const currentList = getSubmissions();
               const target = currentList.find((x) => x.id === pendingDeleteSubmissionId);
+              const reasonInput = document.getElementById("admin-delete-reason-input");
+              const reasonText = reasonInput ? reasonInput.value.trim() : "";
               if (target) {
+                const now = new Date();
+                addDeletedRecord({
+                  id: target.id,
+                  ticketNumber: target.ticketNumber,
+                  cabang: target.cabang,
+                  namaPengaju: target.namaPengaju,
+                  deletedAtIso: now.toISOString(),
+                  deletedAtText: formatApprovalTimestampWIB(now),
+                  reason: reasonText,
+                });
                 if (target.id) addDeletedId(target.id);
                 if (target.ticketNumber) {
                   const targetTicketUpper = String(target.ticketNumber).trim().toUpperCase();
@@ -8275,6 +9629,9 @@
                   if (!hasOtherSameTicket) {
                     addDeletedTicket(target.ticketNumber);
                   }
+                }
+                if (activeSubmissionIdForPrint === target.id) {
+                  activeSubmissionIdForPrint = null;
                 }
               }
               const nextList = currentList.filter((x) => x.id !== pendingDeleteSubmissionId);
@@ -8288,6 +9645,7 @@
             if (e.key === "Escape") {
               closePrintPreviewModal();
               closeProofModal();
+              closeEditNotaModal();
               closeAdminDeleteModal();
               closeAdminPinModal();
             }
@@ -8296,10 +9654,22 @@
 
         function bootstrap() {
           seedInitialDataIfNeeded();
+          const restoredAny = ensureRestoredTickets();
           initTheme();
           initModals();
           void preloadInternalLogoDataUrl();
           startBackgroundSyncService();
+          if (
+            restoredAny &&
+            isAppsScriptConfigured() &&
+            typeof navigator !== "undefined" &&
+            navigator.onLine !== false
+          ) {
+            void syncSubmissionsFromAppsScript({
+              action: "get_ticket",
+              ticketNumber: "BGR-261223-005",
+            });
+          }
 
           initPublicTabA();
           initPublicTabB();

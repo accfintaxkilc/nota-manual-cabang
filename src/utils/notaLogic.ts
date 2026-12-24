@@ -56,6 +56,18 @@ export interface NotaItem {
   buktiUrl?: string;
 }
 
+export const MAX_PUBLIC_EDITS = 1;
+
+export interface DeletedSubmissionRecord {
+  id: string;
+  ticketNumber: string;
+  cabang: string;
+  namaPengaju?: string;
+  deletedAtIso: string;
+  deletedAtText: string;
+  reason?: string;
+}
+
 export interface NotaSubmission {
   id: string;
   cabang: BranchName;
@@ -82,7 +94,187 @@ export interface NotaSubmission {
   syncStatus?: 'synced' | 'local_only' | 'seed';
   approvalSyncPending?: boolean;
   parafSyncPending?: boolean;
+  editSyncPending?: boolean;
+  publicEditCount?: number;
+  adminEditCount?: number;
+  lastEditedAtIso?: string | null;
+  lastEditedAtText?: string | null;
+  lastEditedBy?: 'public' | 'admin' | null;
   lastSyncedAtIso?: string | null;
+}
+
+export interface PublicEditState {
+  allowed: boolean;
+  used: number;
+  remaining: number;
+  maxEdits: number;
+}
+
+export function getPublicEditState(
+  sub: Pick<NotaSubmission, 'publicEditCount'> | null | undefined,
+  persistedCount?: number
+): PublicEditState {
+  const fromSub = Math.max(0, Math.floor(Number(sub?.publicEditCount) || 0));
+  const fromStore = Math.max(0, Math.floor(Number(persistedCount) || 0));
+  const used = Math.max(fromSub, fromStore);
+  const remaining = Math.max(0, MAX_PUBLIC_EDITS - used);
+  return {
+    allowed: remaining > 0,
+    used,
+    remaining,
+    maxEdits: MAX_PUBLIC_EDITS,
+  };
+}
+
+export interface SubmissionEditPatch {
+  tanggalNota?: string;
+  namaPengaju?: string;
+  namaKacab?: string;
+  namaVendor?: string;
+  alamatVendor?: string;
+  noPonselVendor?: string;
+  metodePembayaran?: 'Tunai' | 'Transfer' | 'QRIS';
+  items?: NotaItem[];
+}
+
+export function applySubmissionEdit(
+  sub: NotaSubmission,
+  patch: SubmissionEditPatch,
+  editorRole: 'public' | 'admin',
+  nowIso: string,
+  nowText: string,
+  persistedPublicCount?: number
+): { ok: true; submission: NotaSubmission } | { ok: false; error: string } {
+  const currentPublicState = getPublicEditState(sub, persistedPublicCount);
+  if (editorRole === 'public' && !currentPublicState.allowed) {
+    return {
+      ok: false,
+      error: 'Batas edit pengaju (1x) sudah digunakan. Hubungi Administrator untuk perubahan lanjutan.',
+    };
+  }
+
+  const nextMetode: NotaSubmission['metodePembayaran'] =
+    patch.metodePembayaran === 'Transfer' ||
+    patch.metodePembayaran === 'QRIS' ||
+    patch.metodePembayaran === 'Tunai'
+      ? patch.metodePembayaran
+      : sub.metodePembayaran;
+
+  const sourceItems = Array.isArray(patch.items) && patch.items.length > 0 ? patch.items : sub.items;
+  const normalizedItems: NotaItem[] = sourceItems.map((it, idx) => {
+    const qty = Math.max(1, Math.floor(Number(it.qty) || 0));
+    const hargaSatuan = Math.max(0, Math.floor(Number(it.hargaSatuan) || 0));
+    return {
+      id: String(it.id || `item-edit-${idx + 1}`),
+      namaItem: String(it.namaItem || '').trim(),
+      qty,
+      hargaSatuan,
+      total: qty * hargaSatuan,
+      buktiNama: it.buktiNama || '',
+      buktiType: it.buktiType || '',
+      buktiBase64: it.buktiBase64 || '',
+      buktiUrl: it.buktiUrl || '',
+    };
+  });
+
+  const grandTotal = normalizedItems.reduce((sum, it) => sum + it.total, 0);
+  const prevAdminEdits = Math.max(0, Math.floor(Number(sub.adminEditCount) || 0));
+
+  return {
+    ok: true,
+    submission: {
+      ...sub,
+      tanggalNota:
+        patch.tanggalNota !== undefined ? String(patch.tanggalNota).trim() : sub.tanggalNota,
+      namaPengaju:
+        patch.namaPengaju !== undefined ? String(patch.namaPengaju).trim() : sub.namaPengaju,
+      namaKacab: patch.namaKacab !== undefined ? String(patch.namaKacab).trim() : sub.namaKacab,
+      namaVendor:
+        patch.namaVendor !== undefined ? String(patch.namaVendor).trim() : sub.namaVendor,
+      alamatVendor:
+        patch.alamatVendor !== undefined ? String(patch.alamatVendor).trim() : sub.alamatVendor,
+      noPonselVendor:
+        patch.noPonselVendor !== undefined
+          ? String(patch.noPonselVendor).trim()
+          : sub.noPonselVendor,
+      metodePembayaran: nextMetode,
+      items: normalizedItems,
+      grandTotal,
+      publicEditCount:
+        editorRole === 'public' ? currentPublicState.used + 1 : currentPublicState.used,
+      adminEditCount: editorRole === 'admin' ? prevAdminEdits + 1 : prevAdminEdits,
+      lastEditedAtIso: nowIso,
+      lastEditedAtText: nowText,
+      lastEditedBy: editorRole,
+      editSyncPending: true,
+    },
+  };
+}
+
+export function findDeletedRecordsByTicket(
+  deletedRecords: DeletedSubmissionRecord[],
+  ticketNumber: string
+): DeletedSubmissionRecord[] {
+  const target = String(ticketNumber || '').trim().toUpperCase();
+  if (!target || !Array.isArray(deletedRecords)) return [];
+  return deletedRecords.filter(
+    (rec) => String(rec?.ticketNumber || '').trim().toUpperCase() === target
+  );
+}
+
+export function restoreTicketsFromDeletedLists(
+  ticketsToRestore: string[],
+  deletedTickets: string[],
+  deletedIds: string[],
+  deletedRecords: DeletedSubmissionRecord[]
+): {
+  deletedTickets: string[];
+  deletedIds: string[];
+  deletedRecords: DeletedSubmissionRecord[];
+  restoredCount: number;
+} {
+  const targetSet = new Set(
+    (ticketsToRestore || []).map((t) => String(t || '').trim().toUpperCase()).filter(Boolean)
+  );
+  if (targetSet.size === 0) {
+    return { deletedTickets, deletedIds, deletedRecords, restoredCount: 0 };
+  }
+
+  const removedIds = new Set<string>();
+  const nextRecords = (deletedRecords || []).filter((rec) => {
+    const t = String(rec?.ticketNumber || '').trim().toUpperCase();
+    if (targetSet.has(t)) {
+      if (rec?.id) removedIds.add(String(rec.id).trim());
+      return false;
+    }
+    return true;
+  });
+
+  const nextTickets = (deletedTickets || []).filter(
+    (t) => !targetSet.has(String(t || '').trim().toUpperCase())
+  );
+
+  const nextIds = (deletedIds || []).filter((id) => {
+    const raw = String(id || '').trim();
+    if (removedIds.has(raw)) return false;
+    const upper = raw.toUpperCase();
+    for (const target of targetSet) {
+      if (upper.includes(target)) return false;
+    }
+    return true;
+  });
+
+  const restoredCount =
+    (deletedTickets.length - nextTickets.length) +
+    (deletedIds.length - nextIds.length) +
+    (deletedRecords.length - nextRecords.length);
+
+  return {
+    deletedTickets: nextTickets,
+    deletedIds: nextIds,
+    deletedRecords: nextRecords,
+    restoredCount,
+  };
 }
 
 export function pad3(num: number): string {
@@ -220,13 +412,40 @@ export function buildWhatsAppNotificationUrl(params: {
   return `https://wa.me/${WHATSAPP_TARGET_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
+export function getCurrentYearMonth(referenceDate: Date = new Date()): string {
+  const yyyy = referenceDate.getFullYear();
+  const mm = pad2(referenceDate.getMonth() + 1);
+  return `${yyyy}-${mm}`;
+}
+
+export function getSubmissionQuotaYearMonth(
+  sub: Partial<Pick<NotaSubmission, 'approvedAtIso' | 'tanggalNota' | 'createdAtIso'>>
+): string {
+  const iso = String(sub.approvedAtIso || '').trim();
+  if (/^\d{4}-\d{2}/.test(iso)) return iso.slice(0, 7);
+  const notaDate = String(sub.tanggalNota || '').trim();
+  if (/^\d{4}-\d{2}/.test(notaDate)) return notaDate.slice(0, 7);
+  const created = String(sub.createdAtIso || '').trim();
+  if (/^\d{4}-\d{2}/.test(created)) return created.slice(0, 7);
+  return '';
+}
+
 export function getActiveQuotaCount(
-  submissions: Pick<NotaSubmission, 'cabang' | 'quotaCycle'>[],
+  submissions: Array<
+    Pick<NotaSubmission, 'cabang' | 'quotaCycle'> &
+      Partial<Pick<NotaSubmission, 'status' | 'approvedAtIso' | 'tanggalNota' | 'createdAtIso'>>
+  >,
   cabang: BranchName,
-  currentCycle: number
+  currentCycle: number,
+  targetYearMonth?: string
 ): number {
+  const ym = targetYearMonth || getCurrentYearMonth();
   return submissions.filter(
-    (s) => s.cabang === cabang && s.quotaCycle === currentCycle
+    (s) =>
+      s.cabang === cabang &&
+      s.quotaCycle === currentCycle &&
+      s.status === 'Disetujui' &&
+      getSubmissionQuotaYearMonth(s) === ym
   ).length;
 }
 
@@ -306,11 +525,14 @@ export function isSubmissionLocalOnly(
 
 export type PendingSyncTask<T> = {
   submission: T;
-  syncType: 'submit_nota' | 'approve_nota' | 'upload_paraf';
+  syncType: 'submit_nota' | 'approve_nota' | 'upload_paraf' | 'edit_nota';
 };
 
 export function getPendingSyncSubmissions<
-  T extends Pick<NotaSubmission, 'id' | 'syncStatus' | 'status' | 'approvalSyncPending' | 'parafSyncPending'>
+  T extends Pick<
+    NotaSubmission,
+    'id' | 'syncStatus' | 'status' | 'approvalSyncPending' | 'parafSyncPending' | 'editSyncPending'
+  >
 >(submissions: T[]): PendingSyncTask<T>[] {
   const queue: PendingSyncTask<T>[] = [];
   for (const sub of submissions) {
@@ -320,6 +542,8 @@ export function getPendingSyncSubmissions<
       queue.push({ submission: sub, syncType: 'approve_nota' });
     } else if (sub.parafSyncPending === true) {
       queue.push({ submission: sub, syncType: 'upload_paraf' });
+    } else if (sub.editSyncPending === true) {
+      queue.push({ submission: sub, syncType: 'edit_nota' });
     }
   }
   return queue;
@@ -369,6 +593,7 @@ export function markSubmissionSyncedInList<T extends NotaSubmission>(
       syncStatus: 'synced',
       approvalSyncPending: false,
       parafSyncPending: false,
+      editSyncPending: false,
       lastSyncedAtIso: syncedAtIso,
     };
   });
@@ -468,6 +693,13 @@ export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSub
     syncStatus: 'synced',
     approvalSyncPending: false,
     parafSyncPending: false,
+    editSyncPending: false,
+    publicEditCount: Math.max(0, parseInt(String(raw.publicEditCount ?? 0), 10) || 0),
+    adminEditCount: Math.max(0, parseInt(String(raw.adminEditCount ?? 0), 10) || 0),
+    lastEditedAtIso: raw.lastEditedAtIso ? String(raw.lastEditedAtIso) : null,
+    lastEditedAtText: raw.lastEditedAtText ? String(raw.lastEditedAtText) : null,
+    lastEditedBy:
+      raw.lastEditedBy === 'public' || raw.lastEditedBy === 'admin' ? raw.lastEditedBy : null,
     lastSyncedAtIso: raw.lastSyncedAtIso ? String(raw.lastSyncedAtIso) : null,
   };
 }
@@ -571,10 +803,13 @@ export function mergeRemoteAndLocalSubmissions(
       const keepLocalPending =
         existing.syncStatus === 'local_only' ||
         existing.approvalSyncPending === true ||
-        existing.parafSyncPending === true;
+        existing.parafSyncPending === true ||
+        existing.editSyncPending === true;
 
-      const mergedItems: NotaItem[] =
-        remote.items.length > 0
+      const preserveLocalEdit = existing.editSyncPending === true;
+      const mergedItems: NotaItem[] = preserveLocalEdit
+        ? existing.items
+        : remote.items.length > 0
           ? remote.items.map((rItem, idx) => {
               const localMatch =
                 existing.items.find((lItem) => lItem.id && lItem.id === rItem.id) ||
@@ -598,9 +833,26 @@ export function mergeRemoteAndLocalSubmissions(
             })
           : existing.items;
 
+      const mergedPublicEditCount = Math.max(
+        Math.floor(Number(existing.publicEditCount) || 0),
+        Math.floor(Number(remote.publicEditCount) || 0)
+      );
+      const mergedAdminEditCount = Math.max(
+        Math.floor(Number(existing.adminEditCount) || 0),
+        Math.floor(Number(remote.adminEditCount) || 0)
+      );
+
       byId.set(matchedId, {
         ...remote,
         id: existing.id || remote.id,
+        tanggalNota: preserveLocalEdit ? existing.tanggalNota : remote.tanggalNota,
+        namaPengaju: preserveLocalEdit ? existing.namaPengaju : remote.namaPengaju,
+        namaKacab: preserveLocalEdit ? existing.namaKacab : remote.namaKacab,
+        namaVendor: preserveLocalEdit ? existing.namaVendor : remote.namaVendor,
+        alamatVendor: preserveLocalEdit ? existing.alamatVendor : remote.alamatVendor,
+        noPonselVendor: preserveLocalEdit ? existing.noPonselVendor : remote.noPonselVendor,
+        metodePembayaran: preserveLocalEdit ? existing.metodePembayaran : remote.metodePembayaran,
+        grandTotal: preserveLocalEdit ? existing.grandTotal : remote.grandTotal,
         items: mergedItems,
         parafPengaju: existing.parafSyncPending
           ? existing.parafPengaju
@@ -618,6 +870,18 @@ export function mergeRemoteAndLocalSubmissions(
         syncStatus: keepLocalPending && existing.syncStatus === 'local_only' ? 'local_only' : 'synced',
         approvalSyncPending: Boolean(existing.approvalSyncPending),
         parafSyncPending: Boolean(existing.parafSyncPending),
+        editSyncPending: Boolean(existing.editSyncPending),
+        publicEditCount: mergedPublicEditCount,
+        adminEditCount: mergedAdminEditCount,
+        lastEditedAtIso: preserveLocalEdit
+          ? existing.lastEditedAtIso || null
+          : remote.lastEditedAtIso || existing.lastEditedAtIso || null,
+        lastEditedAtText: preserveLocalEdit
+          ? existing.lastEditedAtText || null
+          : remote.lastEditedAtText || existing.lastEditedAtText || null,
+        lastEditedBy: preserveLocalEdit
+          ? existing.lastEditedBy || null
+          : remote.lastEditedBy || existing.lastEditedBy || null,
       });
     }
   }

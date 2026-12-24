@@ -43,7 +43,13 @@ import {
   getMonthlyReportSummary,
   buildMonthlyReportCsv,
   computeReceiptPageDimensionsMm,
+  MAX_PUBLIC_EDITS,
+  getPublicEditState,
+  applySubmissionEdit,
+  findDeletedRecordsByTicket,
+  restoreTicketsFromDeletedLists,
   type NotaSubmission,
+  type DeletedSubmissionRecord,
 } from './notaLogic';
 
 test('branch codes map all 10 required branches accurately with Pare first', () => {
@@ -127,16 +133,42 @@ test('WhatsApp message contains only namaPengaju, ticketNumber, and cabang targe
   assert.equal(url.startsWith('https://wa.me/6285117497240?text='), true);
 });
 
-test('quota counting and 10x lock behave accurately per cycle', () => {
-  const list = Array.from({ length: 10 }, (_, idx) => ({
+test('quota counting counts only approved submissions in the target month per cycle', () => {
+  const decApproved = Array.from({ length: 10 }, (_, idx) => ({
     cabang: 'Bogor' as const,
     quotaCycle: 1,
-    idx,
+    status: 'Disetujui' as const,
+    approvedAtIso: `2026-12-${String(idx + 1).padStart(2, '0')}T10:00:00+07:00`,
+    tanggalNota: `2026-12-${String(idx + 1).padStart(2, '0')}`,
   }));
-  assert.equal(getActiveQuotaCount(list, 'Bogor', 1), 10);
-  assert.equal(isBranchQuotaLocked(10), true);
-  assert.equal(getActiveQuotaCount(list, 'Bogor', 2), 0);
-  assert.equal(isBranchQuotaLocked(0), false);
+  const decPending = Array.from({ length: 5 }, (_, idx) => ({
+    cabang: 'Bogor' as const,
+    quotaCycle: 1,
+    status: 'Perlu Diperiksa' as const,
+    approvedAtIso: null,
+    tanggalNota: `2026-12-${String(idx + 1).padStart(2, '0')}`,
+  }));
+  const novApproved = Array.from({ length: 4 }, (_, idx) => ({
+    cabang: 'Bogor' as const,
+    quotaCycle: 1,
+    status: 'Disetujui' as const,
+    approvedAtIso: `2026-11-${String(idx + 10).padStart(2, '0')}T10:00:00+07:00`,
+    tanggalNota: `2026-11-${String(idx + 10).padStart(2, '0')}`,
+  }));
+  const list = [...decApproved, ...decPending, ...novApproved];
+
+  // Only the 10 approved notes in December count; pending & November approved are excluded
+  assert.equal(getActiveQuotaCount(list, 'Bogor', 1, '2026-12'), 10);
+  assert.equal(isBranchQuotaLocked(10, 'Bogor'), true);
+  // Pending-only count must stay 0 in January
+  assert.equal(getActiveQuotaCount(decPending, 'Bogor', 1, '2026-12'), 0);
+  assert.equal(isBranchQuotaLocked(0, 'Bogor'), false);
+  // November has only 4 approved notes
+  assert.equal(getActiveQuotaCount(list, 'Bogor', 1, '2026-11'), 4);
+  // New cycle resets count for December
+  assert.equal(getActiveQuotaCount(list, 'Bogor', 2, '2026-12'), 0);
+  // Pare is never quota-locked even with >= 10 approved notes
+  assert.equal(isBranchQuotaLocked(15, 'Pare'), false);
 });
 
 test('branch manual lock/unlock and quota reset operate independently', () => {
@@ -258,6 +290,12 @@ function makeSubmission(overrides: Partial<NotaSubmission>): NotaSubmission {
     syncStatus: overrides.syncStatus,
     approvalSyncPending: overrides.approvalSyncPending,
     parafSyncPending: overrides.parafSyncPending,
+    editSyncPending: overrides.editSyncPending,
+    publicEditCount: overrides.publicEditCount,
+    adminEditCount: overrides.adminEditCount,
+    lastEditedAtIso: overrides.lastEditedAtIso,
+    lastEditedAtText: overrides.lastEditedAtText,
+    lastEditedBy: overrides.lastEditedBy,
     lastSyncedAtIso: overrides.lastSyncedAtIso,
   };
 }
@@ -759,6 +797,206 @@ test('markSubmissionSyncedInList updates reassigned ticketNumber and Drive proof
   assert.equal(updated[0].items[0].buktiUrl, 'https://drive.google.com/file/d/SPIDOL_DRIVE/view');
 });
 
+test('public edit is limited strictly to 1x while admin can edit unlimited times without consuming public quota', () => {
+  const original = makeSubmission({
+    id: 'edit-sub-1',
+    ticketNumber: 'BGR-261222-001',
+    status: 'Disetujui',
+    nomorNotaManual: 'KILC/BOGOR/NotMan/2026/DES/001',
+    approvedAtText: '22/12/2026, 10:00:00 WIB',
+    approvedSeq: 1,
+    parafPengaju: 'data:image/png;base64,PENGAJU',
+    parafKacab: 'data:image/png;base64,KACAB',
+    items: [{ id: 'it-1', namaItem: 'Tinta', qty: 1, hargaSatuan: 50000, total: 50000 }],
+    grandTotal: 50000,
+    syncStatus: 'synced',
+  });
 
+  assert.equal(MAX_PUBLIC_EDITS, 1);
+  assert.deepEqual(getPublicEditState(original), {
+    allowed: true,
+    used: 0,
+    remaining: 1,
+    maxEdits: 1,
+  });
 
+  // Admin edits twice first: must NOT consume public edit allowance
+  const adminEdit1 = applySubmissionEdit(
+    original,
+    { namaVendor: 'Toko Admin 1', items: [{ id: 'it-1', namaItem: 'Tinta Hitam', qty: 2, hargaSatuan: 45000, total: 0 }] },
+    'admin',
+    '2026-12-22T04:00:00.000Z',
+    '22/12/2026, 11:00:00 WIB'
+  );
+  assert.equal(adminEdit1.ok, true);
+  if (!adminEdit1.ok) return;
+  assert.equal(adminEdit1.submission.namaVendor, 'Toko Admin 1');
+  assert.equal(adminEdit1.submission.grandTotal, 90000);
+  assert.equal(adminEdit1.submission.publicEditCount, 0);
+  assert.equal(adminEdit1.submission.adminEditCount, 1);
+  assert.equal(adminEdit1.submission.status, 'Disetujui');
+  assert.equal(adminEdit1.submission.nomorNotaManual, 'KILC/BOGOR/NotMan/2026/DES/001');
+  assert.equal(adminEdit1.submission.parafPengaju, 'data:image/png;base64,PENGAJU');
+  assert.equal(adminEdit1.submission.editSyncPending, true);
 
+  const adminEdit2 = applySubmissionEdit(
+    adminEdit1.submission,
+    { namaVendor: 'Toko Admin 2' },
+    'admin',
+    '2026-12-22T04:05:00.000Z',
+    '22/12/2026, 11:05:00 WIB'
+  );
+  assert.equal(adminEdit2.ok, true);
+  if (!adminEdit2.ok) return;
+  assert.equal(adminEdit2.submission.adminEditCount, 2);
+  assert.equal(adminEdit2.submission.publicEditCount, 0);
+
+  // Public edits once: succeeds and consumes 1/1 quota
+  const publicEdit1 = applySubmissionEdit(
+    adminEdit2.submission,
+    { namaVendor: 'Toko Revisi Pengaju', items: [{ id: 'it-1', namaItem: 'Tinta Biru', qty: 3, hargaSatuan: 40000, total: 0 }] },
+    'public',
+    '2026-12-22T04:10:00.000Z',
+    '22/12/2026, 11:10:00 WIB'
+  );
+  assert.equal(publicEdit1.ok, true);
+  if (!publicEdit1.ok) return;
+  assert.equal(publicEdit1.submission.namaVendor, 'Toko Revisi Pengaju');
+  assert.equal(publicEdit1.submission.grandTotal, 120000);
+  assert.equal(publicEdit1.submission.publicEditCount, 1);
+  assert.equal(publicEdit1.submission.adminEditCount, 2);
+  assert.deepEqual(getPublicEditState(publicEdit1.submission), {
+    allowed: false,
+    used: 1,
+    remaining: 0,
+    maxEdits: 1,
+  });
+
+  // Second public edit must be blocked
+  const publicEdit2 = applySubmissionEdit(
+    publicEdit1.submission,
+    { namaVendor: 'Tidak Boleh' },
+    'public',
+    '2026-12-22T04:15:00.000Z',
+    '22/12/2026, 11:15:00 WIB'
+  );
+  assert.equal(publicEdit2.ok, false);
+
+  // Even if remote copy has publicEditCount: 0, persistedCount blocks bypass
+  assert.equal(getPublicEditState(original, 1).allowed, false);
+  const adminEdit3 = applySubmissionEdit(
+    publicEdit1.submission,
+    { namaVendor: 'Toko Admin Final' },
+    'admin',
+    '2026-12-22T04:20:00.000Z',
+    '22/12/2026, 11:20:00 WIB'
+  );
+  assert.equal(adminEdit3.ok, true);
+  if (adminEdit3.ok) {
+    assert.equal(adminEdit3.submission.adminEditCount, 3);
+    assert.equal(adminEdit3.submission.publicEditCount, 1);
+  }
+});
+
+test('mergeRemoteAndLocalSubmissions preserves pending edits and edit counts; sync queue handles edit_nota', () => {
+  const editedLocal = makeSubmission({
+    id: 'nota-edit-sync',
+    ticketNumber: 'PAR-261222-001',
+    cabang: 'Pare',
+    namaVendor: 'Vendor Baru Lokal',
+    grandTotal: 250000,
+    items: [{ id: 'i-new', namaItem: 'Modul Baru', qty: 5, hargaSatuan: 50000, total: 250000 }],
+    syncStatus: 'synced',
+    editSyncPending: true,
+    publicEditCount: 1,
+    adminEditCount: 0,
+    lastEditedBy: 'public',
+    lastEditedAtText: '22/12/2026, 11:10:00 WIB',
+  });
+
+  const queue = getPendingSyncSubmissions([editedLocal]);
+  assert.deepEqual(
+    queue.map((q) => ({ id: q.submission.id, syncType: q.syncType })),
+    [{ id: 'nota-edit-sync', syncType: 'edit_nota' }]
+  );
+
+  const staleRemoteRows = [
+    {
+      id: 'nota-edit-sync',
+      ticketNumber: 'PAR-261222-001',
+      cabang: 'Pare',
+      namaVendor: 'Vendor Lama Sheet',
+      grandTotal: 100000,
+      items: JSON.stringify([{ id: 'i-old', namaItem: 'Modul Lama', qty: 2, hargaSatuan: 50000, total: 100000 }]),
+      publicEditCount: 0,
+    },
+  ];
+
+  const merged = mergeRemoteAndLocalSubmissions([editedLocal], staleRemoteRows, [], []);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].namaVendor, 'Vendor Baru Lokal');
+  assert.equal(merged[0].grandTotal, 250000);
+  assert.equal(merged[0].items[0].namaItem, 'Modul Baru');
+  assert.equal(merged[0].publicEditCount, 1);
+  assert.equal(merged[0].editSyncPending, true);
+
+  const synced = markSubmissionSyncedInList(merged, 'nota-edit-sync', '2026-12-22T05:00:00.000Z');
+  assert.equal(synced[0].editSyncPending, false);
+  assert.equal(synced[0].publicEditCount, 1);
+});
+
+test('findDeletedRecordsByTicket matches case-insensitively and ignores unrelated tickets', () => {
+  const deleted: DeletedSubmissionRecord[] = [
+    {
+      id: 'del-1',
+      ticketNumber: 'BGR-261222-002',
+      cabang: 'Bogor',
+      namaPengaju: 'Haekal',
+      deletedAtIso: '2026-12-22T05:00:00.000Z',
+      deletedAtText: '22/12/2026, 12:00:00 WIB',
+      reason: 'Duplikat pengajuan',
+    },
+    {
+      id: 'del-2',
+      ticketNumber: 'YGY-261222-001',
+      cabang: 'Yogya',
+      namaPengaju: 'Ani',
+      deletedAtIso: '2026-12-22T05:01:00.000Z',
+      deletedAtText: '22/12/2026, 12:01:00 WIB',
+    },
+  ];
+
+  const found = findDeletedRecordsByTicket(deleted, 'bgr-261222-002');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].reason, 'Duplikat pengajuan');
+  assert.equal(findDeletedRecordsByTicket(deleted, 'PAR-261222-099').length, 0);
+});
+
+test('restoreTicketsFromDeletedLists removes target ticket from deleted lists without affecting others', () => {
+  const restored = restoreTicketsFromDeletedLists(
+    ['BGR-261223-005'],
+    ['BGR-261223-005', 'YGY-261207-001'],
+    ['nota-1234', 'nota-BGR-261223-005-x', 'nota-other'],
+    [
+      {
+        id: 'nota-1234',
+        ticketNumber: 'bgr-261223-005',
+        cabang: 'Bogor',
+        deletedAtIso: '2026-12-22T10:00:00Z',
+        deletedAtText: '22/12/2026, 17:00:00 WIB',
+      },
+      {
+        id: 'nota-other',
+        ticketNumber: 'YGY-261207-001',
+        cabang: 'Yogya',
+        deletedAtIso: '2026-12-22T11:00:00Z',
+        deletedAtText: '22/12/2026, 18:00:00 WIB',
+      },
+    ]
+  );
+
+  assert.deepEqual(restored.deletedTickets, ['YGY-261207-001']);
+  assert.deepEqual(restored.deletedIds, ['nota-other']);
+  assert.deepEqual(restored.deletedRecords.map((r) => r.ticketNumber), ['YGY-261207-001']);
+  assert.equal(restored.restoredCount, 4);
+});
