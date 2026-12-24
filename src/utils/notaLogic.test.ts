@@ -1000,3 +1000,50 @@ test('restoreTicketsFromDeletedLists removes target ticket from deleted lists wi
   assert.deepEqual(restored.deletedRecords.map((r) => r.ticketNumber), ['YGY-261207-001']);
   assert.equal(restored.restoredCount, 4);
 });
+
+test('restoreTicketsFromDeletedLists removes orphaned IDs absent from deletedRecords while keeping unrelated deletions', () => {
+  const restored = restoreTicketsFromDeletedLists(
+    ['BGR-261223-005'],
+    ['BGR-261223-005', 'YGY-261201-009'],
+    ['nota-1798006706614-b4yl', 'ygy-deleted-009'],
+    [],
+    ['nota-1798006706614-b4yl']
+  );
+
+  assert.deepEqual(restored.deletedTickets, ['YGY-261201-009']);
+  assert.deepEqual(restored.deletedIds, ['ygy-deleted-009']);
+  assert.equal(restored.restoredCount, 2);
+
+  // Confirm merge now accepts BGR-261223-005 while keeping YGY-261201-009 blocked
+  const merged = mergeRemoteAndLocalSubmissions(
+    [],
+    [
+      {
+        id: 'nota-1798006706614-b4yl',
+        ticketNumber: 'BGR-261223-005',
+        cabang: 'Bogor',
+        namaPengaju: 'Haekal Perdana Hakim',
+        status: 'Perlu Diperiksa',
+        grandTotal: 100000,
+        items: [],
+      },
+      {
+        id: 'ygy-deleted-009',
+        ticketNumber: 'YGY-261201-009',
+        cabang: 'Yogya',
+        namaPengaju: 'Deleted User',
+        status: 'Perlu Diperiksa',
+        grandTotal: 50000,
+        items: [],
+      },
+    ],
+    restored.deletedTickets,
+    restored.deletedIds
+  );
+
+  assert.deepEqual(
+    merged.map((s) => s.ticketNumber),
+    ['BGR-261223-005']
+  );
+});
+

@@ -226,7 +226,8 @@ export function restoreTicketsFromDeletedLists(
   ticketsToRestore: string[],
   deletedTickets: string[],
   deletedIds: string[],
-  deletedRecords: DeletedSubmissionRecord[]
+  deletedRecords: DeletedSubmissionRecord[],
+  extraIdsToRestore: string[] = []
 ): {
   deletedTickets: string[];
   deletedIds: string[];
@@ -236,15 +237,18 @@ export function restoreTicketsFromDeletedLists(
   const targetSet = new Set(
     (ticketsToRestore || []).map((t) => String(t || '').trim().toUpperCase()).filter(Boolean)
   );
-  if (targetSet.size === 0) {
+  const removedIds = new Set<string>(
+    (extraIdsToRestore || []).map((id) => String(id || '').trim()).filter(Boolean)
+  );
+  if (targetSet.size === 0 && removedIds.size === 0) {
     return { deletedTickets, deletedIds, deletedRecords, restoredCount: 0 };
   }
 
-  const removedIds = new Set<string>();
   const nextRecords = (deletedRecords || []).filter((rec) => {
     const t = String(rec?.ticketNumber || '').trim().toUpperCase();
-    if (targetSet.has(t)) {
-      if (rec?.id) removedIds.add(String(rec.id).trim());
+    const recId = rec?.id ? String(rec.id).trim() : '';
+    if (targetSet.has(t) || (recId && removedIds.has(recId))) {
+      if (recId) removedIds.add(recId);
       return false;
     }
     return true;

@@ -4566,8 +4566,9 @@
         const STORAGE_DELETED_TICKETS_KEY = "nota_manual_deleted_tickets_v1";
         const STORAGE_DELETED_IDS_KEY = "nota_manual_deleted_ids_v1";
         const STORAGE_DELETED_RECORDS_KEY = "nota_manual_deleted_records_v1";
-        const STORAGE_RESTORE_BGR_261223_005_KEY = "nota_manual_restored_bgr_261223_005_v2";
+        const STORAGE_RESTORE_BGR_261223_005_KEY = "nota_manual_restored_bgr_261223_005_v3";
         const RESTORE_TARGET_TICKETS = ["BGR-261223-005"];
+        const RESTORE_TARGET_IDS = ["nota-1798006706614-b4yl"];
         const STORAGE_PUBLIC_EDIT_COUNTS_KEY = "nota_manual_public_edit_counts_v1";
         const STORAGE_SEEDED_KEY = "nota_manual_seeded_v1";
         const STORAGE_THEME_KEY = "nota_manual_theme_v1";
@@ -4654,6 +4655,8 @@
         let isBackgroundSyncRunning = false;
         let backgroundSyncTimerId = null;
         let lastPublicSyncAtMs = 0;
+        let runtimeSubmissionsCache = null;
+        let runtimeCacheIsAuthoritative = false;
         const inFlightSyncKeys = new Set();
 
         // ------------------ Pure Logic Helpers ------------------
@@ -4969,17 +4972,101 @@
         }
 
         function getSubmissions() {
+          if (runtimeCacheIsAuthoritative && Array.isArray(runtimeSubmissionsCache)) {
+            return runtimeSubmissionsCache;
+          }
           try {
             const raw = localStorage.getItem(STORAGE_SUBMISSIONS_KEY);
             const parsed = raw ? JSON.parse(raw) : [];
             return Array.isArray(parsed) ? parsed : [];
           } catch {
-            return [];
+            return Array.isArray(runtimeSubmissionsCache) ? runtimeSubmissionsCache : [];
           }
         }
 
         function saveSubmissions(list) {
-          return safeStorageSet(STORAGE_SUBMISSIONS_KEY, JSON.stringify(list));
+          const safeList = Array.isArray(list) ? list : [];
+          if (safeStorageSet(STORAGE_SUBMISSIONS_KEY, JSON.stringify(safeList))) {
+            runtimeSubmissionsCache = null;
+            runtimeCacheIsAuthoritative = false;
+            return true;
+          }
+
+          // Fallback 1: hapus buktiBase64 hanya pada item synced yang sudah memiliki buktiUrl Drive
+          const tier1 = safeList.map((sub) => {
+            if (!sub || sub.syncStatus !== "synced" || sub.editSyncPending === true) return sub;
+            if (!Array.isArray(sub.items)) return sub;
+            const nextItems = sub.items.map((it) => {
+              if (it && it.buktiUrl && it.buktiBase64) {
+                return Object.assign({}, it, { buktiBase64: "" });
+              }
+              return it;
+            });
+            return Object.assign({}, sub, { items: nextItems });
+          });
+          if (safeStorageSet(STORAGE_SUBMISSIONS_KEY, JSON.stringify(tier1))) {
+            runtimeSubmissionsCache = null;
+            runtimeCacheIsAuthoritative = false;
+            return true;
+          }
+
+          // Fallback 2: hapus buktiBase64 pada seluruh item synced (tetap simpan buktiUrl & data lokal belum sinkron)
+          const tier2 = tier1.map((sub) => {
+            if (!sub || sub.syncStatus !== "synced" || sub.editSyncPending === true) return sub;
+            if (!Array.isArray(sub.items)) return sub;
+            const nextItems = sub.items.map((it) => {
+              if (it && it.buktiBase64) {
+                return Object.assign({}, it, { buktiBase64: "" });
+              }
+              return it;
+            });
+            return Object.assign({}, sub, { items: nextItems });
+          });
+          if (safeStorageSet(STORAGE_SUBMISSIONS_KEY, JSON.stringify(tier2))) {
+            runtimeSubmissionsCache = safeList;
+            runtimeCacheIsAuthoritative = true;
+            return true;
+          }
+
+          // Fallback 3: hapus paraf base64 pada data synced lama (tetap simpan di memori sesi & akan tersinkron ulang dari Sheet)
+          const tier3 = tier2.map((sub) => {
+            if (
+              !sub ||
+              sub.syncStatus !== "synced" ||
+              sub.editSyncPending === true ||
+              sub.parafSyncPending === true ||
+              sub.approvalSyncPending === true
+            ) {
+              return sub;
+            }
+            if (sub.status === "Disetujui") {
+              return Object.assign({}, sub, { parafPengaju: null, parafKacab: null });
+            }
+            return sub;
+          });
+          if (safeStorageSet(STORAGE_SUBMISSIONS_KEY, JSON.stringify(tier3))) {
+            runtimeSubmissionsCache = safeList;
+            runtimeCacheIsAuthoritative = true;
+            return true;
+          }
+
+          // Fallback 4: simpan minimal di localStorage (tanpa paraf base64 untuk seluruh item synced) & jaga penuh di memori sesi
+          const tier4 = tier3.map((sub) => {
+            if (
+              !sub ||
+              sub.syncStatus !== "synced" ||
+              sub.editSyncPending === true ||
+              sub.parafSyncPending === true ||
+              sub.approvalSyncPending === true
+            ) {
+              return sub;
+            }
+            return Object.assign({}, sub, { parafPengaju: null, parafKacab: null });
+          });
+          const savedTier4 = safeStorageSet(STORAGE_SUBMISSIONS_KEY, JSON.stringify(tier4));
+          runtimeSubmissionsCache = safeList;
+          runtimeCacheIsAuthoritative = true;
+          return savedTier4;
         }
 
         function getDeletedTickets() {
@@ -5196,19 +5283,23 @@
           ticketsToRestore,
           deletedTickets,
           deletedIds,
-          deletedRecords
+          deletedRecords,
+          extraIdsToRestore
         ) {
           const targetSet = new Set(
             (ticketsToRestore || []).map((t) => String(t || "").trim().toUpperCase()).filter(Boolean)
           );
-          if (targetSet.size === 0) {
+          const removedIds = new Set(
+            (extraIdsToRestore || []).map((id) => String(id || "").trim()).filter(Boolean)
+          );
+          if (targetSet.size === 0 && removedIds.size === 0) {
             return { deletedTickets, deletedIds, deletedRecords, restoredCount: 0 };
           }
-          const removedIds = new Set();
           const nextRecords = (deletedRecords || []).filter((rec) => {
             const t = String((rec && rec.ticketNumber) || "").trim().toUpperCase();
-            if (targetSet.has(t)) {
-              if (rec && rec.id) removedIds.add(String(rec.id).trim());
+            const recId = rec && rec.id ? String(rec.id).trim() : "";
+            if (targetSet.has(t) || (recId && removedIds.has(recId))) {
+              if (recId) removedIds.add(recId);
               return false;
             }
             return true;
@@ -5251,7 +5342,8 @@
             RESTORE_TARGET_TICKETS,
             getDeletedTickets(),
             getDeletedIds(),
-            getDeletedRecords()
+            getDeletedRecords(),
+            RESTORE_TARGET_IDS
           );
           if (result.restoredCount > 0) {
             safeStorageSet(STORAGE_DELETED_TICKETS_KEY, JSON.stringify(result.deletedTickets));
@@ -5273,13 +5365,21 @@
 
           await syncSubmissionsFromAppsScript(
             { action: "get_ticket", ticketNumber: "BGR-261223-005" },
-            { restoreTickets: RESTORE_TARGET_TICKETS, timeoutMs: 6000 }
+            {
+              restoreTickets: RESTORE_TARGET_TICKETS,
+              restoreIds: RESTORE_TARGET_IDS,
+              timeoutMs: 10000,
+            }
           );
 
           if (!hasTicketInSubmissions(getSubmissions(), "BGR-261223-005")) {
             await syncSubmissionsFromAppsScript(
               { action: "get_all" },
-              { restoreTickets: RESTORE_TARGET_TICKETS, timeoutMs: 8000 }
+              {
+                restoreTickets: RESTORE_TARGET_TICKETS,
+                restoreIds: RESTORE_TARGET_IDS,
+                timeoutMs: 18000,
+              }
             );
           }
 
@@ -5463,7 +5563,7 @@
             return { ok: false, mode: "local", data: null };
           }
           const opts = fetchOpts || {};
-          const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 7000;
+          const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 15000;
           let controller = null;
           let timeoutId = null;
           try {
@@ -5819,15 +5919,37 @@
           if (rows.length === 0) return false;
           let deletedTickets = opts.ignoreDeleted ? [] : getDeletedTickets();
           let deletedIds = opts.ignoreDeleted ? [] : getDeletedIds();
-          if (Array.isArray(opts.restoreTickets) && opts.restoreTickets.length > 0 && !opts.ignoreDeleted) {
+          const hasRestoreTargets =
+            (Array.isArray(opts.restoreTickets) && opts.restoreTickets.length > 0) ||
+            (Array.isArray(opts.restoreIds) && opts.restoreIds.length > 0);
+          if (hasRestoreTargets && !opts.ignoreDeleted) {
+            const targetTicketSet = new Set(
+              (opts.restoreTickets || []).map((t) => String(t || "").trim().toUpperCase()).filter(Boolean)
+            );
+            const matchedRowIds = (opts.restoreIds || []).slice();
+            for (let i = 0; i < rows.length; i++) {
+              const row = rows[i];
+              const tk = String((row && (row.ticketNumber || row.ticket_number)) || "")
+                .trim()
+                .toUpperCase();
+              if (tk && targetTicketSet.has(tk) && row && row.id) {
+                matchedRowIds.push(String(row.id).trim());
+              }
+            }
             const cleaned = restoreTicketsFromDeletedLists(
-              opts.restoreTickets,
+              opts.restoreTickets || [],
               deletedTickets,
               deletedIds,
-              getDeletedRecords()
+              getDeletedRecords(),
+              matchedRowIds
             );
             deletedTickets = cleaned.deletedTickets;
             deletedIds = cleaned.deletedIds;
+            if (cleaned.restoredCount > 0) {
+              safeStorageSet(STORAGE_DELETED_TICKETS_KEY, JSON.stringify(cleaned.deletedTickets));
+              safeStorageSet(STORAGE_DELETED_IDS_KEY, JSON.stringify(cleaned.deletedIds));
+              safeStorageSet(STORAGE_DELETED_RECORDS_KEY, JSON.stringify(cleaned.deletedRecords));
+            }
           }
           const merged = mergeRemoteAndLocalSubmissions(
             getSubmissions(),
@@ -5835,9 +5957,9 @@
             deletedTickets,
             deletedIds
           );
-          saveSubmissions(merged);
+          const saved = saveSubmissions(merged);
           lastPublicSyncAtMs = Date.now();
-          return true;
+          return Boolean(saved || runtimeCacheIsAuthoritative);
         }
 
         function isSubmissionLocalOnly(sub) {
@@ -7194,7 +7316,7 @@
               navigator.onLine !== false &&
               Date.now() - lastPublicSyncAtMs > 5000
             ) {
-              void syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 4000 }).then(
+              void syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 12000 }).then(
                 (synced) => {
                   if (synced && activeAppMode === "public" && activePublicTab === "tab-a") {
                     updateBranchQuotaView();
@@ -7346,7 +7468,7 @@
             submitBtn.textContent = "Menyimpan Pengajuan...";
 
             if (isAppsScriptConfigured() && typeof navigator !== "undefined" && navigator.onLine !== false) {
-              await syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 2200 });
+              await syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 5000 });
             }
 
             const latestSubmissions = getSubmissions();
@@ -9075,7 +9197,7 @@
             navigator.onLine !== false &&
             Date.now() - lastPublicSyncAtMs > 5000
           ) {
-            void syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 4500 }).then(
+            void syncSubmissionsFromAppsScript({ action: "get_all" }, { timeoutMs: 12000 }).then(
               (synced) => {
                 if (synced && activeAppMode === "public" && activePublicTab === "tab-a") {
                   updateBranchQuotaView();
