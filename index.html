@@ -2453,6 +2453,28 @@
         min-height: 2.5rem;
         flex-shrink: 0;
       }
+      #admin-pin-input {
+        font-family: var(--font-sans);
+        font-weight: 500;
+        font-size: 1rem;
+        letter-spacing: 0.28em;
+      }
+      #admin-pin-input:placeholder-shown {
+        font-size: 0.875rem;
+        font-weight: 400;
+        letter-spacing: 0.015em;
+      }
+      #admin-pin-input::placeholder {
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 400;
+        letter-spacing: 0.015em;
+        color: #94a3b8;
+        opacity: 1;
+      }
+      html.dark #admin-pin-input::placeholder {
+        color: #64748b;
+      }
       .overflow-y-auto { overflow-y: auto; -webkit-overflow-scrolling: touch; }
       .max-h-\[68vh\] { max-height: 68vh; }
       .pt-4 { padding-top: 1rem; }
@@ -4473,11 +4495,11 @@
           </div>
           <h2
             id="admin-pin-modal-title"
-            class="mt-4 text-lg font-bold text-slate-900 dark:text-slate-100"
+            class="mt-4 text-lg font-semibold tracking-tight text-slate-800 dark:text-slate-100"
           >
             Login PIN Administrator
           </h2>
-          <p class="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+          <p class="mt-1.5 text-xs font-normal leading-relaxed text-slate-500 dark:text-slate-400">
             Masukkan PIN Administrator untuk mengakses kontrol kuota cabang dan verifikasi nota manual.
           </p>
         </div>
@@ -4486,7 +4508,7 @@
           <div>
             <label
               for="admin-pin-input"
-              class="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              class="block text-xs font-medium text-slate-600 dark:text-slate-300"
             >
               PIN Administrator
             </label>
@@ -4497,7 +4519,7 @@
               autocomplete="off"
               required
               placeholder="Masukkan PIN Administrator"
-              class="mt-1.5 block w-full rounded-xl border border-sky-200 bg-sky-50/40 px-4 py-2.5 text-center font-mono text-base tracking-widest text-slate-900 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 dark:focus:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              class="mt-1.5 block w-full rounded-xl border border-sky-200 bg-sky-50/40 px-4 py-2.5 text-center text-slate-800 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 dark:focus:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
           </div>
           <p
@@ -4544,7 +4566,8 @@
         const STORAGE_DELETED_TICKETS_KEY = "nota_manual_deleted_tickets_v1";
         const STORAGE_DELETED_IDS_KEY = "nota_manual_deleted_ids_v1";
         const STORAGE_DELETED_RECORDS_KEY = "nota_manual_deleted_records_v1";
-        const STORAGE_RESTORE_BGR_261223_005_KEY = "nota_manual_restored_bgr_261223_005_v1";
+        const STORAGE_RESTORE_BGR_261223_005_KEY = "nota_manual_restored_bgr_261223_005_v2";
+        const RESTORE_TARGET_TICKETS = ["BGR-261223-005"];
         const STORAGE_PUBLIC_EDIT_COUNTS_KEY = "nota_manual_public_edit_counts_v1";
         const STORAGE_SEEDED_KEY = "nota_manual_seeded_v1";
         const STORAGE_THEME_KEY = "nota_manual_theme_v1";
@@ -5214,19 +5237,60 @@
           };
         }
 
+        function hasTicketInSubmissions(submissions, ticketNumber) {
+          const target = String(ticketNumber || "").trim().toUpperCase();
+          if (!target || !Array.isArray(submissions)) return false;
+          return submissions.some(
+            (s) => String((s && s.ticketNumber) || "").trim().toUpperCase() === target
+          );
+        }
+
         function ensureRestoredTickets() {
           if (safeStorageGet(STORAGE_RESTORE_BGR_261223_005_KEY, null) === "1") return false;
           const result = restoreTicketsFromDeletedLists(
-            ["BGR-261223-005"],
+            RESTORE_TARGET_TICKETS,
             getDeletedTickets(),
             getDeletedIds(),
             getDeletedRecords()
           );
-          safeStorageSet(STORAGE_DELETED_TICKETS_KEY, JSON.stringify(result.deletedTickets));
-          safeStorageSet(STORAGE_DELETED_IDS_KEY, JSON.stringify(result.deletedIds));
-          safeStorageSet(STORAGE_DELETED_RECORDS_KEY, JSON.stringify(result.deletedRecords));
-          safeStorageSet(STORAGE_RESTORE_BGR_261223_005_KEY, "1");
-          return result.restoredCount > 0;
+          if (result.restoredCount > 0) {
+            safeStorageSet(STORAGE_DELETED_TICKETS_KEY, JSON.stringify(result.deletedTickets));
+            safeStorageSet(STORAGE_DELETED_IDS_KEY, JSON.stringify(result.deletedIds));
+            safeStorageSet(STORAGE_DELETED_RECORDS_KEY, JSON.stringify(result.deletedRecords));
+          }
+          if (hasTicketInSubmissions(getSubmissions(), "BGR-261223-005")) {
+            safeStorageSet(STORAGE_RESTORE_BGR_261223_005_KEY, "1");
+            return false;
+          }
+          return true;
+        }
+
+        async function ensureRestoredTicketsSynced() {
+          const needsSync = ensureRestoredTickets();
+          if (!needsSync) return false;
+          if (!isAppsScriptConfigured()) return false;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+
+          await syncSubmissionsFromAppsScript(
+            { action: "get_ticket", ticketNumber: "BGR-261223-005" },
+            { restoreTickets: RESTORE_TARGET_TICKETS, timeoutMs: 6000 }
+          );
+
+          if (!hasTicketInSubmissions(getSubmissions(), "BGR-261223-005")) {
+            await syncSubmissionsFromAppsScript(
+              { action: "get_all" },
+              { restoreTickets: RESTORE_TARGET_TICKETS, timeoutMs: 8000 }
+            );
+          }
+
+          const restoredNow = hasTicketInSubmissions(getSubmissions(), "BGR-261223-005");
+          if (restoredNow) {
+            safeStorageSet(STORAGE_RESTORE_BGR_261223_005_KEY, "1");
+            if (activeAppMode === "admin") {
+              renderAdminDashboard();
+            }
+          }
+          return restoredNow;
         }
 
         function getCurrentYearMonth(refDate) {
@@ -5753,11 +5817,23 @@
           if (!res.ok || !res.data) return false;
           const rows = extractRemoteRows(res.data);
           if (rows.length === 0) return false;
+          let deletedTickets = opts.ignoreDeleted ? [] : getDeletedTickets();
+          let deletedIds = opts.ignoreDeleted ? [] : getDeletedIds();
+          if (Array.isArray(opts.restoreTickets) && opts.restoreTickets.length > 0 && !opts.ignoreDeleted) {
+            const cleaned = restoreTicketsFromDeletedLists(
+              opts.restoreTickets,
+              deletedTickets,
+              deletedIds,
+              getDeletedRecords()
+            );
+            deletedTickets = cleaned.deletedTickets;
+            deletedIds = cleaned.deletedIds;
+          }
           const merged = mergeRemoteAndLocalSubmissions(
             getSubmissions(),
             rows,
-            opts.ignoreDeleted ? [] : getDeletedTickets(),
-            opts.ignoreDeleted ? [] : getDeletedIds()
+            deletedTickets,
+            deletedIds
           );
           saveSubmissions(merged);
           lastPublicSyncAtMs = Date.now();
@@ -9047,6 +9123,7 @@
           switchAdminTab(activeAdminTab);
 
           if (isAppsScriptConfigured()) {
+            void ensureRestoredTicketsSynced();
             void syncSubmissionsFromAppsScript({ action: "get_all" }).then((synced) => {
               if (synced && activeAppMode === "admin") {
                 renderAdminDashboard();
@@ -9654,22 +9731,12 @@
 
         function bootstrap() {
           seedInitialDataIfNeeded();
-          const restoredAny = ensureRestoredTickets();
+          ensureRestoredTickets();
           initTheme();
           initModals();
           void preloadInternalLogoDataUrl();
           startBackgroundSyncService();
-          if (
-            restoredAny &&
-            isAppsScriptConfigured() &&
-            typeof navigator !== "undefined" &&
-            navigator.onLine !== false
-          ) {
-            void syncSubmissionsFromAppsScript({
-              action: "get_ticket",
-              ticketNumber: "BGR-261223-005",
-            });
-          }
+          void ensureRestoredTicketsSynced();
 
           initPublicTabA();
           initPublicTabB();
