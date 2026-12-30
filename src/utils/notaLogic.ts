@@ -686,6 +686,42 @@ export function applyBranchLockToggle(
   return { nextCycle: safeCycle, nextManualLocked: false };
 }
 
+export const DEFAULT_DISABLED_BRANCHES: readonly BranchName[] = ['Bandung', 'Serang'];
+
+export function createDefaultBranchLocks(): Record<BranchName, boolean> {
+  const locks = {} as Record<BranchName, boolean>;
+  for (const branch of BRANCHES) {
+    locks[branch] = DEFAULT_DISABLED_BRANCHES.includes(branch);
+  }
+  return locks;
+}
+
+export function mergeInitialDisabledBranches(
+  existing: Partial<Record<string, boolean>> | null | undefined,
+  alreadyMigrated: boolean
+): Record<BranchName, boolean> {
+  const result = {} as Record<BranchName, boolean>;
+  for (const branch of BRANCHES) {
+    result[branch] = Boolean(existing && existing[branch]);
+  }
+  if (!alreadyMigrated) {
+    for (const branch of DEFAULT_DISABLED_BRANCHES) {
+      result[branch] = true;
+    }
+  }
+  return result;
+}
+
+export function isBranchAccessDisabled(
+  branchLocks: Partial<Record<string, boolean>> | null | undefined,
+  cabang?: string | null
+): boolean {
+  if (!branchLocks || !cabang) return false;
+  const resolved = resolveBranchName(cabang);
+  if (!resolved) return false;
+  return Boolean(branchLocks[resolved]);
+}
+
 export function applyBranchQuotaReset(currentCycle: number): {
   nextCycle: number;
   nextManualLocked: boolean;

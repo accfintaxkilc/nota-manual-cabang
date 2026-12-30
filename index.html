@@ -2627,6 +2627,73 @@
         min-height: 2.5rem;
         flex-shrink: 0;
       }
+      #tab-b-preview-modal-btn:disabled,
+      #tab-b-print-btn:disabled,
+      #tab-b-upload-paraf-pengaju:disabled,
+      #tab-b-upload-paraf-kacab:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .branch-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.25rem;
+        height: 2.25rem;
+        min-width: 2.25rem;
+        min-height: 2.25rem;
+        flex-shrink: 0;
+        border-radius: 0.625rem;
+        border-width: 1px;
+        border-style: solid;
+        transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+        cursor: pointer;
+      }
+      .branch-toggle-btn:active {
+        transform: scale(0.95);
+      }
+      .branch-toggle-btn-active {
+        border-color: #a7f3d0;
+        background-color: #ecfdf5;
+        color: #059669;
+      }
+      .branch-toggle-btn-active:hover {
+        background-color: #d1fae5;
+        border-color: #6ee7b7;
+      }
+      .branch-toggle-btn-disabled {
+        border-color: #fecdd3;
+        background-color: #fff1f2;
+        color: #e11d48;
+      }
+      .branch-toggle-btn-disabled:hover {
+        background-color: #ffe4e6;
+        border-color: #fda4af;
+      }
+      html.dark .branch-toggle-btn-active {
+        border-color: rgba(16, 185, 129, 0.45);
+        background-color: rgba(6, 78, 59, 0.4);
+        color: #34d399;
+      }
+      html.dark .branch-toggle-btn-active:hover {
+        background-color: rgba(6, 78, 59, 0.65);
+      }
+      html.dark .branch-toggle-btn-disabled {
+        border-color: rgba(244, 63, 94, 0.45);
+        background-color: rgba(136, 19, 55, 0.35);
+        color: #fb7185;
+      }
+      html.dark .branch-toggle-btn-disabled:hover {
+        background-color: rgba(136, 19, 55, 0.55);
+      }
+      .branch-card-disabled {
+        border-color: #fecdd3 !important;
+        background-color: rgba(255, 241, 242, 0.55) !important;
+      }
+      html.dark .branch-card-disabled {
+        border-color: rgba(159, 18, 57, 0.55) !important;
+        background-color: rgba(76, 5, 25, 0.25) !important;
+      }
       #admin-pin-input {
         font-family: var(--font-sans);
         font-weight: 500;
@@ -3783,7 +3850,7 @@
                   Dashboard Verifikasi Nota Manual
                 </h1>
                 <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                  Pilih sub menu di bawah untuk melihat ringkasan, daftar nota, laporan bulanan, atau kontrol kuota cabang.
+                  Pilih sub menu di bawah untuk melihat ringkasan, daftar nota, laporan bulanan, atau kontrol cabang.
                 </p>
               </div>
             </div>
@@ -3839,7 +3906,7 @@
                 data-admin-tab="kuota"
                 class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 text-slate-600 hover:bg-sky-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               >
-                <span>Kontrol Kuota Cabang</span>
+                <span>Kontrol Cabang</span>
                 <span
                   id="admin-tab-locked-badge"
                   class="hidden items-center justify-center rounded-md bg-rose-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-700 dark:bg-rose-950/70 dark:text-rose-300"
@@ -4161,7 +4228,7 @@
               </div>
             </section>
 
-            <!-- SUB MENU 3: KONTROL KUOTA CABANG (9 Cabang) -->
+            <!-- SUB MENU 3: KONTROL CABANG (11 Cabang) -->
             <section
               id="admin-panel-kuota"
               role="tabpanel"
@@ -4173,10 +4240,10 @@
                   id="quota-panel-heading"
                   class="text-base font-bold text-slate-900 dark:text-slate-100"
                 >
-                  Panel Kontrol Kuota Cabang (Maksimal 10 Nota Disetujui / Bulan)
+                  Panel Kontrol Cabang
                 </h2>
                 <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Menampilkan total notman disetujui &amp; notman yang masuk di sistem pada bulan berjalan (reset otomatis tiap bulan). Penguncian kuota tetap dihitung dari maksimal 10/10 notman disetujui (khusus Pare ∞).
+                  Aktifkan/nonaktifkan akses cabang dengan tombol centang hijau / tanda dilarang. Penguncian kuota dihitung dari maksimal 10/10 notman disetujui per bulan (khusus Pare ∞).
                 </p>
               </div>
               <div
@@ -4710,7 +4777,7 @@
             Login PIN Administrator
           </h2>
           <p class="mt-1.5 text-xs font-normal leading-relaxed text-slate-500 dark:text-slate-400">
-            Masukkan PIN Administrator untuk mengakses kontrol kuota cabang dan verifikasi nota manual.
+            Masukkan PIN Administrator untuk mengakses kontrol cabang dan verifikasi nota manual.
           </p>
         </div>
 
@@ -4773,6 +4840,8 @@
         const STORAGE_SUBMISSIONS_KEY = "nota_manual_submissions_v1";
         const STORAGE_QUOTA_KEY = "nota_manual_quota_cycles_v1";
         const STORAGE_BRANCH_LOCK_KEY = "nota_manual_branch_locks_v1";
+        const STORAGE_BRANCH_LOCK_INIT_KEY = "nota_manual_branch_locks_default_bdg_srg_v1";
+        const DEFAULT_DISABLED_BRANCHES = ["Bandung", "Serang"];
         const STORAGE_DELETED_TICKETS_KEY = "nota_manual_deleted_tickets_v1";
         const STORAGE_DELETED_IDS_KEY = "nota_manual_deleted_ids_v1";
         const STORAGE_DELETED_RECORDS_KEY = "nota_manual_deleted_records_v1";
@@ -5198,15 +5267,23 @@
           try {
             const raw = safeStorageGet(STORAGE_BRANCH_LOCK_KEY, null);
             const parsed = raw ? JSON.parse(raw) : {};
+            const migrated = safeStorageGet(STORAGE_BRANCH_LOCK_INIT_KEY, "") === "1";
             const result = {};
             BRANCHES.forEach((b) => {
               result[b] = Boolean(parsed && parsed[b]);
             });
+            if (!migrated) {
+              DEFAULT_DISABLED_BRANCHES.forEach((b) => {
+                result[b] = true;
+              });
+              safeStorageSet(STORAGE_BRANCH_LOCK_KEY, JSON.stringify(result));
+              safeStorageSet(STORAGE_BRANCH_LOCK_INIT_KEY, "1");
+            }
             return result;
           } catch {
             const fallback = {};
             BRANCHES.forEach((b) => {
-              fallback[b] = false;
+              fallback[b] = DEFAULT_DISABLED_BRANCHES.includes(b);
             });
             return fallback;
           }
@@ -5214,6 +5291,26 @@
 
         function saveBranchLocks(locks) {
           safeStorageSet(STORAGE_BRANCH_LOCK_KEY, JSON.stringify(locks));
+          safeStorageSet(STORAGE_BRANCH_LOCK_INIT_KEY, "1");
+        }
+
+        function isBranchAccessDisabled(cabang, locksOverride) {
+          const resolved = resolveBranchName(cabang);
+          if (!resolved) return false;
+          const locks = locksOverride || getBranchLocks();
+          return Boolean(locks[resolved]);
+        }
+
+        function syncBranchSelectDisabledLabels() {
+          const sel = document.getElementById("branch-select");
+          if (!sel) return;
+          const locks = getBranchLocks();
+          Array.prototype.forEach.call(sel.options, (opt) => {
+            if (!opt.value) return;
+            const code = BRANCH_CODES[opt.value] || "";
+            const base = code ? opt.value + " (" + code + ")" : opt.value;
+            opt.textContent = locks[opt.value] ? base + " — Nonaktif" : base;
+          });
         }
 
         function hasBranchQuotaLimit(cabang) {
@@ -7481,6 +7578,7 @@
         }
 
         function updateBranchQuotaView() {
+          syncBranchSelectDisabledLabels();
           const branch = document.getElementById("branch-select").value;
           selectedBranch = branch;
           syncFormApproverRoleLabels(branch);
@@ -7525,10 +7623,12 @@
           if (progressWrap) {
             progressWrap.classList.toggle("hidden", !hasLimit && !lockState.isLocked);
           }
-          statusCount.textContent = hasLimit
-            ? "Disetujui " + activeCount + "/" + MAX_QUOTA + " · Masuk " + incomingCount
-            : "Disetujui " + activeCount + "/∞ · Masuk " + incomingCount;
-          if (!hasLimit) {
+          statusCount.textContent = lockState.isLocked && lockState.reason === "manual"
+            ? "Nonaktif"
+            : hasLimit
+              ? "Disetujui " + activeCount + "/" + MAX_QUOTA + " · Masuk " + incomingCount
+              : "Disetujui " + activeCount + "/∞ · Masuk " + incomingCount;
+          if (!hasLimit && !(lockState.isLocked && lockState.reason === "manual")) {
             statusCount.setAttribute("title", "Kuota tak terbatas (reset per bulan)");
             statusCount.setAttribute("aria-label", "Disetujui " + activeCount + " dari tak terbatas, masuk " + incomingCount + " bulan ini");
           } else {
@@ -7540,7 +7640,7 @@
           if (lockState.isLocked) {
             const isManual = lockState.reason === "manual";
             statusText.textContent = isManual
-              ? "Akses formulir Cabang " + branch + " dikunci Administrator (" + monthLabel + ")"
+              ? "Akses Cabang " + branch + " Nonaktif"
               : "Notman disetujui bulan " + monthLabel + " Cabang " + branch + " penuh (10/10)";
             statusCount.className = "font-mono text-xs font-bold text-rose-700 dark:text-rose-300";
             progressBar.className =
@@ -7548,9 +7648,9 @@
             statusCard.className =
               "rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3.5 dark:border-rose-800/70 dark:bg-rose-950/30";
             lockedMsg.textContent = isManual
-              ? "Akses pengisian formulir untuk Cabang " +
+              ? "Semua akses untuk Cabang " +
                 branch +
-                " sedang dikunci oleh Administrator. Silakan hubungi Administrator untuk membuka kembali akses pengisian formulir."
+                " sedang dinonaktifkan oleh Administrator. Silakan hubungi Administrator untuk mengaktifkan kembali akses cabang."
               : "Batas 10 nota disetujui bulan ini untuk Cabang " +
                 branch +
                 " telah tercapai. Silakan hubungi Administrator untuk membuka kembali akses pengisian formulir.";
@@ -7813,6 +7913,7 @@
 
         function initPublicTabA() {
           resetSubmissionFormFields();
+          syncBranchSelectDisabledLabels();
 
           document.getElementById("branch-select").addEventListener("change", () => {
             showFormError("");
@@ -8232,11 +8333,12 @@
           const uploadKacabInput = document.getElementById("tab-b-upload-paraf-kacab");
           const syncNoteEl = document.getElementById("tab-b-paraf-sync-note");
 
+          const branchDisabled = Boolean(sub && isBranchAccessDisabled(sub.cabang));
           if (clearPengajuBtn) {
-            clearPengajuBtn.classList.toggle("hidden", !(sub && sub.parafPengaju));
+            clearPengajuBtn.classList.toggle("hidden", branchDisabled || !(sub && sub.parafPengaju));
           }
           if (clearKacabBtn) {
-            clearKacabBtn.classList.toggle("hidden", !(sub && sub.parafKacab));
+            clearKacabBtn.classList.toggle("hidden", branchDisabled || !(sub && sub.parafKacab));
           }
           const tabBParafHeading = document.getElementById("tab-b-paraf-heading");
           if (tabBParafHeading && sub) {
@@ -8248,14 +8350,22 @@
             kacabUploadLabel.textContent =
               "Unggah Paraf " + getApproverRoleLabel(sub.cabang) + " (Gambar)";
           }
-          if (uploadPengajuInput) uploadPengajuInput.value = "";
-          if (uploadKacabInput) uploadKacabInput.value = "";
+          if (uploadPengajuInput) {
+            uploadPengajuInput.value = "";
+            uploadPengajuInput.disabled = branchDisabled;
+          }
+          if (uploadKacabInput) {
+            uploadKacabInput.value = "";
+            uploadKacabInput.disabled = branchDisabled;
+          }
           if (syncNoteEl && sub) {
-            syncNoteEl.textContent = sub.parafSyncPending
-              ? "Menunggu sinkronisasi paraf ke Google Sheets..."
-              : isAppsScriptConfigured()
-                ? "Terhubung ke Google Sheets"
-                : "Tersimpan lokal";
+            syncNoteEl.textContent = branchDisabled
+              ? "Akses cabang nonaktif — unggah paraf dikunci"
+              : sub.parafSyncPending
+                ? "Menunggu sinkronisasi paraf ke Google Sheets..."
+                : isAppsScriptConfigured()
+                  ? "Terhubung ke Google Sheets"
+                  : "Tersimpan lokal";
           }
         }
 
@@ -8265,10 +8375,16 @@
           document.getElementById("tab-b-empty-state").classList.add("hidden");
           document.getElementById("tab-b-result-container").classList.remove("hidden");
 
+          const branchDisabled = isBranchAccessDisabled(sub.cabang);
           const statusBadge = document.getElementById("tab-b-status-badge");
           const approvedTimeEl = document.getElementById("tab-b-approved-time");
 
-          if (isSubmissionVerified(sub)) {
+          if (branchDisabled) {
+            statusBadge.textContent = "Cabang Nonaktif";
+            statusBadge.className =
+              "inline-flex items-center rounded-md bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-800 dark:bg-rose-950/60 dark:text-rose-300";
+            approvedTimeEl.classList.add("hidden");
+          } else if (isSubmissionVerified(sub)) {
             statusBadge.textContent = "Disetujui";
             statusBadge.className =
               "inline-flex items-center rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
@@ -8281,13 +8397,25 @@
             approvedTimeEl.classList.add("hidden");
           }
 
+          const previewBtn = document.getElementById("tab-b-preview-modal-btn");
+          const printBtn = document.getElementById("tab-b-print-btn");
+          if (previewBtn) previewBtn.disabled = branchDisabled;
+          if (printBtn) printBtn.disabled = branchDisabled;
+
           const editBtn = document.getElementById("tab-b-edit-btn");
           const editMetaEl = document.getElementById("tab-b-edit-meta");
           const editState = getPublicEditState(sub);
+          const canPublicEdit = !branchDisabled && editState.allowed;
           if (editBtn) {
-            editBtn.disabled = !editState.allowed;
-            editBtn.setAttribute("aria-disabled", String(!editState.allowed));
-            if (editState.lockedByVerification) {
+            editBtn.disabled = !canPublicEdit;
+            editBtn.setAttribute("aria-disabled", String(!canPublicEdit));
+            if (branchDisabled) {
+              editBtn.title = "Akses cabang " + sub.cabang + " sedang dinonaktifkan Administrator";
+              editBtn.setAttribute(
+                "aria-label",
+                "Edit dikunci — akses cabang " + sub.cabang + " sedang dinonaktifkan"
+              );
+            } else if (editState.lockedByVerification) {
               editBtn.title = "Terkunci — nota sudah diverifikasi oleh Finance";
               editBtn.setAttribute(
                 "aria-label",
@@ -8309,7 +8437,9 @@
           }
           if (editMetaEl) {
             const parts = [];
-            if (editState.lockedByVerification) {
+            if (branchDisabled) {
+              parts.push("Akses Cabang " + sub.cabang + " sedang dinonaktifkan oleh Administrator");
+            } else if (editState.lockedByVerification) {
               parts.push("Akses edit dikunci — sudah diverifikasi oleh Finance");
             } else if (editState.allowed) {
               parts.push("Batas edit pengaju: tersisa 1x");
@@ -8330,8 +8460,11 @@
           }
 
           renderTabBParafControls(sub);
-          document.getElementById("tab-b-document-preview").innerHTML =
-            buildPrintableNotaHtml(sub);
+          document.getElementById("tab-b-document-preview").innerHTML = branchDisabled
+            ? '<div class="rounded-xl border border-rose-200 bg-rose-50/75 px-5 py-8 text-center text-sm font-semibold text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/35 dark:text-rose-200">Semua akses untuk Cabang ' +
+              escapeHtml(sub.cabang) +
+              " sedang dinonaktifkan oleh Administrator.</div>"
+            : buildPrintableNotaHtml(sub);
         }
 
         function findActiveTabBSubmission() {
@@ -8350,7 +8483,7 @@
 
         async function updateTicketParaf(role, dataUrl) {
           const activeSub = findActiveTabBSubmission();
-          if (!activeSub) return;
+          if (!activeSub || isBranchAccessDisabled(activeSub.cabang)) return;
           const list = getSubmissions();
           const idx = list.findIndex((s) => s.id === activeSub.id);
           if (idx === -1) return;
@@ -8607,19 +8740,19 @@
           if (tabBEditBtn) {
             tabBEditBtn.addEventListener("click", () => {
               const sub = findActiveTabBSubmission();
-              if (!sub || !getPublicEditState(sub).allowed) return;
+              if (!sub || isBranchAccessDisabled(sub.cabang) || !getPublicEditState(sub).allowed) return;
               openEditNotaModal(sub, "public");
             });
           }
 
           document.getElementById("tab-b-preview-modal-btn").addEventListener("click", () => {
             const sub = findActiveTabBSubmission();
-            if (sub) openPrintPreviewModal(sub);
+            if (sub && !isBranchAccessDisabled(sub.cabang)) openPrintPreviewModal(sub);
           });
 
           document.getElementById("tab-b-print-btn").addEventListener("click", () => {
             const sub = findActiveTabBSubmission();
-            if (sub) triggerPrintForSubmission(sub);
+            if (sub && !isBranchAccessDisabled(sub.cabang)) triggerPrintForSubmission(sub);
           });
         }
 
@@ -9234,16 +9367,15 @@
           // 1B. Monthly Report
           renderAdminMonthlyReport();
 
-          // 2. Branch Quota Grid
-          const lockClosedSvg =
-            '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>' +
-            '<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
+          // 2. Branch Control Grid (Kontrol Cabang)
+          const checkActiveSvg =
+            '<svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M20 6 9 17l-5-5"></path>' +
             "</svg>";
-          const lockOpenSvg =
-            '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>' +
-            '<path d="M7 11V7a5 5 0 0 1 9.9-1"></path>' +
+          const prohibitedSvg =
+            '<svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<circle cx="12" cy="12" r="9"></circle>' +
+            '<line x1="5.6" y1="5.6" x2="18.4" y2="18.4"></line>' +
             "</svg>";
           const resetSvg =
             '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -9261,8 +9393,8 @@
             const pct = hasLimit ? Math.min(100, Math.round((count / MAX_QUOTA) * 100)) : 100;
             const statusText = isLocked
               ? lockState.reason === "manual"
-                ? "Terkunci (Admin)"
-                : "Terkunci (10/10)"
+                ? "Nonaktif"
+                : "Nonaktif (10/10)"
               : hasLimit
                 ? "Aktif"
                 : "∞";
@@ -9274,14 +9406,20 @@
               : hasLimit
                 ? "bg-blue-600 dark:bg-sky-400"
                 : "bg-emerald-500 dark:bg-emerald-400";
-            const lockBtnCls = isLocked
-              ? "inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] lg:text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition-colors whitespace-nowrap dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
-              : "inline-flex items-center justify-center gap-1 rounded-lg border border-amber-200 bg-amber-50/80 px-2 py-1.5 text-[11px] lg:text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors whitespace-nowrap dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-300 dark:hover:bg-amber-900/45";
-            const lockBtnLabel = isLocked ? "Buka Kunci" : "Kunci";
-            const lockBtnAria = (isLocked ? "Buka kunci Cabang " : "Kunci Cabang ") + branch;
+            const toggleBtnCls = isLocked
+              ? "branch-toggle-btn branch-toggle-btn-disabled"
+              : "branch-toggle-btn branch-toggle-btn-active";
+            const toggleBtnTitle = isLocked
+              ? "Cabang Nonaktif — klik untuk mengaktifkan kembali"
+              : "Cabang Aktif — klik untuk menonaktifkan";
+            const toggleBtnAria = isLocked
+              ? "Aktifkan kembali Cabang " + branch
+              : "Nonaktifkan Cabang " + branch;
 
             return (
-              '<div class="rounded-xl border border-sky-200/80 bg-sky-50/35 p-3.5 dark:border-slate-800 dark:bg-slate-900/60">' +
+              '<div class="rounded-xl border border-sky-200/80 bg-sky-50/35 p-3.5 dark:border-slate-800 dark:bg-slate-900/60' +
+              (isLocked ? " branch-card-disabled" : "") +
+              '">' +
               '  <div class="flex items-center justify-between gap-2">' +
               '    <div class="flex items-baseline gap-1.5 min-w-0">' +
               '      <span class="truncate text-sm font-bold text-slate-900 dark:text-slate-100">' +
@@ -9323,24 +9461,25 @@
               incoming +
               "</strong></span>" +
               "  </div>" +
-              '  <div class="mt-3 grid grid-cols-2 gap-2">' +
+              '  <div class="mt-3 flex items-center gap-2">' +
               '    <button type="button" data-toggle-lock="' +
               escapeHtml(branch) +
+              '" title="' +
+              escapeHtml(toggleBtnTitle) +
               '" aria-label="' +
-              escapeHtml(lockBtnAria) +
+              escapeHtml(toggleBtnAria) +
+              '" aria-pressed="' +
+              String(isLocked) +
               '" class="' +
-              lockBtnCls +
+              toggleBtnCls +
               '">' +
-              (isLocked ? lockOpenSvg : lockClosedSvg) +
-              "      <span>" +
-              lockBtnLabel +
-              "</span>" +
+              (isLocked ? prohibitedSvg : checkActiveSvg) +
               "    </button>" +
               '    <button type="button" data-reset-quota="' +
               escapeHtml(branch) +
               '" aria-label="Reset kuota Cabang ' +
               escapeHtml(branch) +
-              '" class="inline-flex items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2 py-1.5 text-[11px] lg:text-xs font-bold text-blue-700 hover:bg-sky-50 transition-colors whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700">' +
+              '" class="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] lg:text-xs font-bold text-blue-700 hover:bg-sky-50 transition-colors whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700">' +
               resetSvg +
               "      <span>Reset Kuota</span>" +
               "    </button>" +
@@ -9366,6 +9505,8 @@
               currentLocks[branch] = result.nextManualLocked;
               saveQuotaCycles(currentCycles);
               saveBranchLocks(currentLocks);
+              syncBranchSelectDisabledLabels();
+              updateBranchQuotaView();
               renderAdminDashboard();
               await postToAppsScript({
                 action: result.nextManualLocked ? "lock_branch" : "unlock_branch",
@@ -9387,6 +9528,8 @@
               currentLocks[branch] = result.nextManualLocked;
               saveQuotaCycles(currentCycles);
               saveBranchLocks(currentLocks);
+              syncBranchSelectDisabledLabels();
+              updateBranchQuotaView();
               renderAdminDashboard();
               await postToAppsScript({
                 action: "reset_quota",
@@ -10101,6 +10244,9 @@
             return;
           }
           const normalizedRole = role === "admin" ? "admin" : "public";
+          if (normalizedRole === "public" && isBranchAccessDisabled(latestSub.cabang)) {
+            return;
+          }
           if (normalizedRole === "public" && !getPublicEditState(latestSub).allowed) {
             return;
           }
@@ -10263,6 +10409,12 @@
                 return;
               }
               const target = list[idx];
+              if (activeEditRole === "public" && isBranchAccessDisabled(target.cabang)) {
+                showEditModalError(
+                  "Akses Cabang " + target.cabang + " sedang dinonaktifkan oleh Administrator."
+                );
+                return;
+              }
 
               const tanggalNota = document.getElementById("edit-nota-date").value.trim();
               const metodePembayaran = document.getElementById("edit-payment-method").value.trim();

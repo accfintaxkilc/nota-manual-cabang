@@ -23,6 +23,10 @@ import {
   getBranchLockState,
   applyBranchLockToggle,
   applyBranchQuotaReset,
+  DEFAULT_DISABLED_BRANCHES,
+  createDefaultBranchLocks,
+  mergeInitialDisabledBranches,
+  isBranchAccessDisabled,
   isAppsScriptUrlConfigured,
   isSubmissionLocalOnly,
   getPendingSyncSubmissions,
@@ -1345,3 +1349,32 @@ test('shouldPreserveLocalEdit and mergeRemoteAndLocalSubmissions keep newer loca
   assert.equal(keptPending[0].editSyncPending, true);
   assert.equal(keptPending[0].syncStatus, 'synced');
 });
+
+test('Bandung and Serang default to disabled and respect subsequent admin toggles', () => {
+  assert.deepEqual([...DEFAULT_DISABLED_BRANCHES], ['Bandung', 'Serang']);
+
+  const defaults = createDefaultBranchLocks();
+  assert.equal(defaults.Bandung, true);
+  assert.equal(defaults.Serang, true);
+  assert.equal(defaults.Pare, false);
+  assert.equal(defaults.Bogor, false);
+  assert.equal(defaults.Jogja, false);
+
+  assert.equal(isBranchAccessDisabled(defaults, 'Bandung'), true);
+  assert.equal(isBranchAccessDisabled(defaults, 'BDG'), true);
+  assert.equal(isBranchAccessDisabled(defaults, 'Serang'), true);
+  assert.equal(isBranchAccessDisabled(defaults, 'SRG'), true);
+  assert.equal(isBranchAccessDisabled(defaults, 'Bogor'), false);
+
+  // Existing localStorage before migration automatically disables Bandung & Serang while keeping other locks
+  const migrated = mergeInitialDisabledBranches({ Bogor: true, Bandung: false, Serang: false }, false);
+  assert.equal(migrated.Bogor, true);
+  assert.equal(migrated.Bandung, true);
+  assert.equal(migrated.Serang, true);
+
+  // After migration flag is set, admin re-enabling Bandung & Serang persists cleanly
+  const afterAdminUnlock = mergeInitialDisabledBranches({ Bandung: false, Serang: false }, true);
+  assert.equal(afterAdminUnlock.Bandung, false);
+  assert.equal(afterAdminUnlock.Serang, false);
+});
+
