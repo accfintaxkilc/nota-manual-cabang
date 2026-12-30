@@ -2638,18 +2638,19 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 2.25rem;
-        height: 2.25rem;
-        min-width: 2.25rem;
-        min-height: 2.25rem;
+        width: 1.85rem;
+        height: 1.85rem;
+        min-width: 1.85rem;
+        min-height: 1.85rem;
         flex-shrink: 0;
-        border-radius: 0.625rem;
+        border-radius: 0.45rem;
         border-width: 1px;
         border-style: solid;
         transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
         cursor: pointer;
       }
-      .branch-toggle-btn:active {
+      .branch-toggle-btn:active,
+      .branch-reset-btn:active {
         transform: scale(0.95);
       }
       .branch-toggle-btn-active {
@@ -2670,6 +2671,26 @@
         background-color: #ffe4e6;
         border-color: #fda4af;
       }
+      .branch-reset-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.85rem;
+        height: 1.85rem;
+        min-width: 1.85rem;
+        min-height: 1.85rem;
+        flex-shrink: 0;
+        border-radius: 0.45rem;
+        border: 1px solid #cbd5e1;
+        background-color: #ffffff;
+        color: #1d4ed8;
+        transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+        cursor: pointer;
+      }
+      .branch-reset-btn:hover {
+        background-color: #eff6ff;
+        border-color: #93c5fd;
+      }
       html.dark .branch-toggle-btn-active {
         border-color: rgba(16, 185, 129, 0.45);
         background-color: rgba(6, 78, 59, 0.4);
@@ -2686,13 +2707,84 @@
       html.dark .branch-toggle-btn-disabled:hover {
         background-color: rgba(136, 19, 55, 0.55);
       }
-      .branch-card-disabled {
-        border-color: #fecdd3 !important;
-        background-color: rgba(255, 241, 242, 0.55) !important;
+      html.dark .branch-reset-btn {
+        border-color: #334155;
+        background-color: #0f172a;
+        color: #60a5fa;
       }
-      html.dark .branch-card-disabled {
-        border-color: rgba(159, 18, 57, 0.55) !important;
-        background-color: rgba(76, 5, 25, 0.25) !important;
+      html.dark .branch-reset-btn:hover {
+        background-color: #1e293b;
+        border-color: #475569;
+      }
+      .kc-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 560px;
+      }
+      .kc-table thead th {
+        padding: 7px 14px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #475569;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+      }
+      html.dark .kc-table thead th {
+        color: #94a3b8;
+        background: rgba(30, 41, 59, 0.65);
+        border-bottom-color: #1e293b;
+      }
+      .kc-table tbody td {
+        padding: 5px 14px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+        white-space: nowrap;
+      }
+      html.dark .kc-table tbody td {
+        border-bottom-color: #1e293b;
+      }
+      .kc-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .kc-table tbody tr {
+        transition: background-color 140ms ease;
+      }
+      .kc-table tbody tr:hover {
+        background: #f8fafc;
+      }
+      html.dark .kc-table tbody tr:hover {
+        background: rgba(30, 41, 59, 0.4);
+      }
+      .kc-row-disabled {
+        background: rgba(255, 241, 242, 0.55);
+      }
+      .kc-row-disabled:hover {
+        background: rgba(255, 228, 230, 0.55) !important;
+      }
+      html.dark .kc-row-disabled {
+        background: rgba(136, 19, 55, 0.16);
+      }
+      html.dark .kc-row-disabled:hover {
+        background: rgba(136, 19, 55, 0.26) !important;
+      }
+      .kc-bar-track {
+        height: 5px;
+        width: 88px;
+        border-radius: 9999px;
+        overflow: hidden;
+        background: #e2e8f0;
+        flex-shrink: 0;
+      }
+      html.dark .kc-bar-track {
+        background: #334155;
+      }
+      .kc-bar-fill {
+        height: 100%;
+        border-radius: 9999px;
+        transition: width 260ms ease;
       }
       #admin-pin-input {
         font-family: var(--font-sans);
@@ -4248,7 +4340,7 @@
               </div>
               <div
                 id="admin-quota-grid"
-                class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3"
+                class="mt-4 overflow-x-auto rounded-xl border border-sky-200/80 bg-white dark:border-slate-800 dark:bg-[#111C2E]"
               ></div>
             </section>
 
@@ -9367,24 +9459,24 @@
           // 1B. Monthly Report
           renderAdminMonthlyReport();
 
-          // 2. Branch Control Grid (Kontrol Cabang)
+          // 2. Branch Control Table (Kontrol Cabang — ringkas & rapi)
           const checkActiveSvg =
-            '<svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<path d="M20 6 9 17l-5-5"></path>' +
             "</svg>";
           const prohibitedSvg =
-            '<svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<circle cx="12" cy="12" r="9"></circle>' +
             '<line x1="5.6" y1="5.6" x2="18.4" y2="18.4"></line>' +
             "</svg>";
           const resetSvg =
-            '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>' +
             '<path d="M3 3v5h5"></path>' +
             "</svg>";
 
           const quotaGrid = document.getElementById("admin-quota-grid");
-          quotaGrid.innerHTML = BRANCHES.map((branch) => {
+          const kcRowsHtml = BRANCHES.map((branch) => {
             const count = getActiveQuotaCount(branch, all, cycles, currentYm);
             const incoming = getBranchIncomingCount(branch, all, currentYm);
             const hasLimit = hasBranchQuotaLimit(branch);
@@ -9401,11 +9493,11 @@
             const statusCls = isLocked
               ? "text-rose-700 dark:text-rose-400"
               : "text-emerald-700 dark:text-emerald-400";
-            const barCls = isLocked
-              ? "bg-rose-600 dark:bg-rose-400"
+            const barColor = isLocked
+              ? "#e11d48"
               : hasLimit
-                ? "bg-blue-600 dark:bg-sky-400"
-                : "bg-emerald-500 dark:bg-emerald-400";
+                ? "#2563eb"
+                : "#10b981";
             const toggleBtnCls = isLocked
               ? "branch-toggle-btn branch-toggle-btn-disabled"
               : "branch-toggle-btn branch-toggle-btn-active";
@@ -9417,52 +9509,51 @@
               : "Nonaktifkan Cabang " + branch;
 
             return (
-              '<div class="rounded-xl border border-sky-200/80 bg-sky-50/35 p-3.5 dark:border-slate-800 dark:bg-slate-900/60' +
-              (isLocked ? " branch-card-disabled" : "") +
+              '<tr class="' +
+              (isLocked ? "kc-row-disabled" : "") +
               '">' +
-              '  <div class="flex items-center justify-between gap-2">' +
-              '    <div class="flex items-baseline gap-1.5 min-w-0">' +
-              '      <span class="truncate text-sm font-bold text-slate-900 dark:text-slate-100">' +
+              '  <td>' +
+              '    <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">' +
               escapeHtml(branch) +
               "</span>" +
-              '      <span class="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">' +
+              '    <span class="ml-1.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">' +
               BRANCH_CODES[branch] +
               "</span>" +
-              "    </div>" +
+              "  </td>" +
+              '  <td>' +
               '    <span class="' +
-              (!hasLimit && !isLocked ? "text-base leading-none" : "text-[11px]") +
-              " font-bold shrink-0 " +
+              (!hasLimit && !isLocked ? "text-base leading-none" : "text-xs") +
+              " font-semibold " +
               statusCls +
               '"' +
               (!hasLimit && !isLocked ? ' title="Kuota tak terbatas" aria-label="Kuota tak terbatas"' : "") +
               ">" +
               statusText +
               "</span>" +
-              "  </div>" +
-              '  <div class="mt-2.5 flex items-center gap-2.5">' +
-              '    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-sky-200/80 dark:bg-slate-700">' +
-              '      <div class="h-full rounded-full ' +
-              barCls +
-              ' transition-all duration-300" style="width:' +
+              "  </td>" +
+              '  <td class="text-right font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">' +
+              count +
+              "</td>" +
+              '  <td class="text-right font-mono text-xs text-slate-500 dark:text-slate-400">' +
+              incoming +
+              "</td>" +
+              "  <td>" +
+              '    <div class="flex items-center gap-2.5">' +
+              '      <div class="kc-bar-track"><div class="kc-bar-fill" style="width:' +
               pct +
-              '%"></div>' +
-              "    </div>" +
-              '    <span class="font-mono font-bold text-slate-800 dark:text-slate-100 shrink-0 text-xs"' +
+              "%;background:" +
+              barColor +
+              '"></div></div>' +
+              '      <span class="w-10 text-right font-mono text-xs font-bold text-slate-800 dark:text-slate-100"' +
               (hasLimit ? "" : ' title="Kuota tak terbatas" aria-label="Disetujui ' + count + ' dari tak terbatas"') +
               ">" +
               (hasLimit ? count + "/" + MAX_QUOTA : count + "/∞") +
               "</span>" +
-              "  </div>" +
-              '  <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">' +
-              '    <span>Disetujui: <strong class="font-mono text-slate-700 dark:text-slate-200">' +
-              count +
-              "</strong></span>" +
-              '    <span>Masuk bulan ini: <strong class="font-mono text-slate-700 dark:text-slate-200">' +
-              incoming +
-              "</strong></span>" +
-              "  </div>" +
-              '  <div class="mt-3 flex items-center gap-2">' +
-              '    <button type="button" data-toggle-lock="' +
+              "    </div>" +
+              "  </td>" +
+              '  <td class="text-right">' +
+              '    <div class="inline-flex items-center justify-end gap-1.5">' +
+              '      <button type="button" data-toggle-lock="' +
               escapeHtml(branch) +
               '" title="' +
               escapeHtml(toggleBtnTitle) +
@@ -9474,19 +9565,36 @@
               toggleBtnCls +
               '">' +
               (isLocked ? prohibitedSvg : checkActiveSvg) +
-              "    </button>" +
-              '    <button type="button" data-reset-quota="' +
+              "      </button>" +
+              '      <button type="button" data-reset-quota="' +
+              escapeHtml(branch) +
+              '" title="Reset Kuota Cabang ' +
               escapeHtml(branch) +
               '" aria-label="Reset kuota Cabang ' +
               escapeHtml(branch) +
-              '" class="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] lg:text-xs font-bold text-blue-700 hover:bg-sky-50 transition-colors whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700">' +
+              '" class="branch-reset-btn">' +
               resetSvg +
-              "      <span>Reset Kuota</span>" +
-              "    </button>" +
-              "  </div>" +
-              "</div>"
+              "      </button>" +
+              "    </div>" +
+              "  </td>" +
+              "</tr>"
             );
           }).join("");
+
+          quotaGrid.innerHTML =
+            '<table class="kc-table text-left">' +
+            "  <thead><tr>" +
+            '    <th>Cabang</th>' +
+            '    <th>Status</th>' +
+            '    <th class="text-right">Disetujui</th>' +
+            '    <th class="text-right">Masuk</th>' +
+            '    <th>Kuota</th>' +
+            '    <th class="text-right">Aksi</th>' +
+            "  </tr></thead>" +
+            "  <tbody>" +
+            kcRowsHtml +
+            "</tbody>" +
+            "</table>";
 
           quotaGrid.querySelectorAll("[data-toggle-lock]").forEach((btn) => {
             btn.addEventListener("click", async () => {
