@@ -1,30 +1,83 @@
 export const BRANCHES = [
   'Pare',
   'Bogor',
-  'Yogya',
+  'Bandung',
+  'Jogja',
   'Lampung',
+  'Serang',
   'Medan',
   'Makassar',
-  'Bekasi',
-  'Semarang',
   'Surabaya',
-  'Solo',
+  'Semarang',
+  'Bekasi',
 ] as const;
 
 export type BranchName = (typeof BRANCHES)[number];
 
 export const BRANCH_CODES: Record<BranchName, string> = {
-  Pare: 'PAR',
+  Pare: 'PARE',
   Bogor: 'BGR',
-  Yogya: 'YGY',
+  Bandung: 'BDG',
+  Jogja: 'DIY',
   Lampung: 'LPG',
+  Serang: 'SRG',
   Medan: 'MDN',
   Makassar: 'MKS',
-  Bekasi: 'BKS',
-  Semarang: 'SMG',
   Surabaya: 'SBY',
-  Solo: 'SLO',
+  Semarang: 'SMG',
+  Bekasi: 'BKS',
 };
+
+export const BRANCH_LEGACY_CODES: Partial<Record<BranchName, readonly string[]>> = {
+  Pare: ['PAR'],
+  Jogja: ['YGY'],
+};
+
+const BRANCH_ALIAS_MAP: Record<string, BranchName> = {
+  pare: 'Pare',
+  par: 'Pare',
+  bogor: 'Bogor',
+  bgr: 'Bogor',
+  bandung: 'Bandung',
+  bdg: 'Bandung',
+  jogja: 'Jogja',
+  yogya: 'Jogja',
+  yogyakarta: 'Jogja',
+  diy: 'Jogja',
+  ygy: 'Jogja',
+  lampung: 'Lampung',
+  lpg: 'Lampung',
+  serang: 'Serang',
+  srg: 'Serang',
+  medan: 'Medan',
+  mdn: 'Medan',
+  makassar: 'Makassar',
+  mks: 'Makassar',
+  surabaya: 'Surabaya',
+  sby: 'Surabaya',
+  semarang: 'Semarang',
+  smg: 'Semarang',
+  bekasi: 'Bekasi',
+  bks: 'Bekasi',
+};
+
+export function resolveBranchName(raw: string | null | undefined): BranchName | null {
+  const key = String(raw || '').trim().toLowerCase();
+  if (!key) return null;
+  if (BRANCH_ALIAS_MAP[key]) return BRANCH_ALIAS_MAP[key];
+  const direct = BRANCHES.find((b) => b.toLowerCase() === key);
+  return direct || null;
+}
+
+export function getBranchSheetAliases(cabang: string | null | undefined): string[] {
+  const resolved = resolveBranchName(cabang);
+  if (!resolved) {
+    const trimmed = String(cabang || '').trim();
+    return trimmed ? [trimmed] : [];
+  }
+  if (resolved === 'Jogja') return ['Jogja', 'Yogya'];
+  return [resolved];
+}
 
 export const MONTH_ABBR_ID = [
   'JAN',
@@ -101,6 +154,7 @@ export interface NotaSubmission {
   lastEditedAtText?: string | null;
   lastEditedBy?: 'public' | 'admin' | null;
   lastSyncedAtIso?: string | null;
+  sheetName?: string;
 }
 
 export interface PublicEditState {
@@ -108,22 +162,97 @@ export interface PublicEditState {
   used: number;
   remaining: number;
   maxEdits: number;
+  lockedByVerification: boolean;
+  lockReason: 'none' | 'verified' | 'limit';
+}
+
+export function isSubmissionVerified(
+  sub:
+    | Partial<Pick<NotaSubmission, 'status' | 'approvedAtIso' | 'approvedAtText' | 'nomorNotaManual'>>
+    | Record<string, unknown>
+    | null
+    | undefined
+): boolean {
+  if (!sub || typeof sub !== 'object') return false;
+  const statusRaw = String((sub as Record<string, unknown>).status ?? '')
+    .trim()
+    .toLowerCase();
+  if (
+    statusRaw &&
+    !/\b(belum|menunggu|perlu|pending|draft|ditolak)\b/.test(statusRaw) &&
+    (statusRaw === 'disetujui' ||
+      statusRaw === 'diverifikasi' ||
+      statusRaw === 'terverifikasi' ||
+      statusRaw === 'verified' ||
+      statusRaw === 'approved' ||
+      statusRaw.includes('disetujui') ||
+      statusRaw.includes('diverifikasi') ||
+      statusRaw.includes('terverifikasi'))
+  ) {
+    return true;
+  }
+  const approvedAtIso = String((sub as Record<string, unknown>).approvedAtIso ?? '').trim();
+  if (approvedAtIso && approvedAtIso !== '-' && approvedAtIso.toLowerCase() !== 'null') {
+    return true;
+  }
+  const approvedAtText = String((sub as Record<string, unknown>).approvedAtText ?? '').trim();
+  if (approvedAtText && approvedAtText !== '-' && approvedAtText.toLowerCase() !== 'null') {
+    return true;
+  }
+  const nomorNota = String((sub as Record<string, unknown>).nomorNotaManual ?? '').trim();
+  if (
+    nomorNota &&
+    !/menunggu\s+persetujuan/i.test(nomorNota) &&
+    nomorNota !== '-' &&
+    /^KILC\//i.test(nomorNota)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function getPublicEditState(
-  sub: Pick<NotaSubmission, 'publicEditCount'> | null | undefined,
+  sub:
+    | (Pick<NotaSubmission, 'publicEditCount'> &
+        Partial<Pick<NotaSubmission, 'status' | 'approvedAtIso' | 'approvedAtText' | 'nomorNotaManual'>>)
+    | null
+    | undefined,
   persistedCount?: number
 ): PublicEditState {
   const fromSub = Math.max(0, Math.floor(Number(sub?.publicEditCount) || 0));
   const fromStore = Math.max(0, Math.floor(Number(persistedCount) || 0));
   const used = Math.max(fromSub, fromStore);
   const remaining = Math.max(0, MAX_PUBLIC_EDITS - used);
+  const lockedByVerification = isSubmissionVerified(sub);
+  const lockReason: PublicEditState['lockReason'] = lockedByVerification
+    ? 'verified'
+    : remaining <= 0
+      ? 'limit'
+      : 'none';
   return {
-    allowed: remaining > 0,
+    allowed: !lockedByVerification && remaining > 0,
     used,
     remaining,
     maxEdits: MAX_PUBLIC_EDITS,
+    lockedByVerification,
+    lockReason,
   };
+}
+
+export function normalizeIndonesianPhone(raw: string | number | null | undefined): string {
+  const trimmed = String(raw ?? '')
+    .trim()
+    .replace(/^'+/, '');
+  if (!trimmed) return '';
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0062')) return '+62' + digits.slice(4);
+  if (digits.startsWith('62')) return '+62' + digits.slice(2);
+  if (digits.startsWith('0')) return '+62' + digits.slice(1);
+  if (!hasPlus && digits.startsWith('8')) return '+62' + digits;
+  if (hasPlus) return '+' + digits;
+  return digits;
 }
 
 export interface SubmissionEditPatch {
@@ -146,10 +275,18 @@ export function applySubmissionEdit(
   persistedPublicCount?: number
 ): { ok: true; submission: NotaSubmission } | { ok: false; error: string } {
   const currentPublicState = getPublicEditState(sub, persistedPublicCount);
+  if (currentPublicState.lockedByVerification) {
+    return {
+      ok: false,
+      error:
+        'Nota sudah diverifikasi oleh Finance sehingga tidak dapat diedit.',
+    };
+  }
   if (editorRole === 'public' && !currentPublicState.allowed) {
     return {
       ok: false,
-      error: 'Batas edit pengaju (1x) sudah digunakan. Hubungi Administrator untuk perubahan lanjutan.',
+      error:
+        'Batas edit pengaju (1x) sudah digunakan. Hubungi Administrator untuk perubahan lanjutan.',
     };
   }
 
@@ -195,8 +332,8 @@ export function applySubmissionEdit(
         patch.alamatVendor !== undefined ? String(patch.alamatVendor).trim() : sub.alamatVendor,
       noPonselVendor:
         patch.noPonselVendor !== undefined
-          ? String(patch.noPonselVendor).trim()
-          : sub.noPonselVendor,
+          ? normalizeIndonesianPhone(patch.noPonselVendor)
+          : normalizeIndonesianPhone(sub.noPonselVendor),
       metodePembayaran: nextMetode,
       items: normalizedItems,
       grandTotal,
@@ -329,9 +466,11 @@ export function generateTicketNumber(
   >
 ): { ticketNumber: string; branchSeq: number } {
   const code = BRANCH_CODES[cabang];
+  const matchCodes = [code, ...(BRANCH_LEGACY_CODES[cabang] || [])];
+  const codePattern = new RegExp(`^(?:${matchCodes.join('|')})-\\d{6}-(\\d+)$`);
   const datePart = formatYYMMDD(date);
   const relevant = existingBranchSubmissions.filter(
-    (item) => !item.cabang || item.cabang === cabang
+    (item) => !item.cabang || resolveBranchName(item.cabang) === cabang
   );
   const usedTickets = new Set<string>();
   let maxSeq = 0;
@@ -342,7 +481,7 @@ export function generateTicketNumber(
     const ticket = String(item.ticketNumber || '').trim().toUpperCase();
     if (ticket) {
       usedTickets.add(ticket);
-      const match = new RegExp(`^${code}-\\d{6}-(\\d+)$`).exec(ticket);
+      const match = codePattern.exec(ticket);
       if (match) {
         const parsedSeq = parseInt(match[1], 10);
         if (Number.isFinite(parsedSeq) && parsedSeq > maxSeq) {
@@ -453,6 +592,49 @@ export function getActiveQuotaCount(
   ).length;
 }
 
+export function getSubmissionIncomingYearMonth(
+  sub: Partial<Pick<NotaSubmission, 'createdAtIso' | 'tanggalNota' | 'approvedAtIso'>>
+): string {
+  const created = String(sub.createdAtIso || '').trim();
+  if (/^\d{4}-\d{2}/.test(created)) return created.slice(0, 7);
+  const notaDate = String(sub.tanggalNota || '').trim();
+  if (/^\d{4}-\d{2}/.test(notaDate)) return notaDate.slice(0, 7);
+  const approved = String(sub.approvedAtIso || '').trim();
+  if (/^\d{4}-\d{2}/.test(approved)) return approved.slice(0, 7);
+  return '';
+}
+
+export function getBranchIncomingCount(
+  submissions: Array<
+    Pick<NotaSubmission, 'cabang'> &
+      Partial<Pick<NotaSubmission, 'createdAtIso' | 'tanggalNota' | 'approvedAtIso'>>
+  >,
+  cabang: BranchName,
+  targetYearMonth?: string
+): number {
+  const ym = targetYearMonth || getCurrentYearMonth();
+  return submissions.filter(
+    (s) => s.cabang === cabang && getSubmissionIncomingYearMonth(s) === ym
+  ).length;
+}
+
+export function getBranchMonthlyNotmanStats(
+  submissions: Array<
+    Pick<NotaSubmission, 'cabang' | 'quotaCycle'> &
+      Partial<Pick<NotaSubmission, 'status' | 'approvedAtIso' | 'tanggalNota' | 'createdAtIso'>>
+  >,
+  cabang: BranchName,
+  currentCycle: number,
+  targetYearMonth?: string
+): { approvedCount: number; incomingCount: number; yearMonth: string } {
+  const ym = targetYearMonth || getCurrentYearMonth();
+  return {
+    approvedCount: getActiveQuotaCount(submissions, cabang, currentCycle, ym),
+    incomingCount: getBranchIncomingCount(submissions, cabang, ym),
+    yearMonth: ym,
+  };
+}
+
 export function hasBranchQuotaLimit(cabang?: string | null): boolean {
   return String(cabang || '').trim().toLowerCase() !== 'pare';
 }
@@ -553,6 +735,45 @@ export function getPendingSyncSubmissions<
   return queue;
 }
 
+export function isRemoteEditConfirmed(
+  localSub: Pick<NotaSubmission, 'lastEditedAtIso'> | null | undefined,
+  responseData: Record<string, unknown> | null | undefined
+): boolean {
+  if (!responseData || typeof responseData !== 'object') return false;
+  if (
+    responseData.status === 'error' ||
+    responseData.ok === false ||
+    responseData.updated === false ||
+    responseData.duplicate === true
+  ) {
+    return false;
+  }
+  if (responseData.updated === true) return true;
+  const localTs = String(localSub?.lastEditedAtIso || '').trim();
+  const remoteTs = String(
+    responseData.lastEditedAtIso ??
+      (responseData.data && typeof responseData.data === 'object'
+        ? (responseData.data as Record<string, unknown>).lastEditedAtIso
+        : '') ??
+      ''
+  ).trim();
+  if (localTs && remoteTs && localTs === remoteTs) return true;
+  return false;
+}
+
+export function shouldPreserveLocalEdit(
+  existing: Pick<NotaSubmission, 'editSyncPending' | 'lastEditedAtIso'> | null | undefined,
+  remote: Pick<NotaSubmission, 'lastEditedAtIso'> | null | undefined
+): boolean {
+  if (!existing) return false;
+  if (existing.editSyncPending === true) return true;
+  const localTs = String(existing.lastEditedAtIso || '').trim();
+  if (!localTs) return false;
+  const remoteTs = String(remote?.lastEditedAtIso || '').trim();
+  if (!remoteTs) return true;
+  return localTs > remoteTs;
+}
+
 export function markSubmissionSyncedInList<T extends NotaSubmission>(
   submissions: T[],
   targetId: string,
@@ -561,6 +782,7 @@ export function markSubmissionSyncedInList<T extends NotaSubmission>(
     ticketNumber?: string;
     branchSeq?: number;
     items?: Array<Partial<NotaItem>>;
+    clearEditPending?: boolean;
   }
 ): T[] {
   return submissions.map((sub) => {
@@ -589,6 +811,10 @@ export function markSubmissionSyncedInList<T extends NotaSubmission>(
       serverSyncMeta.branchSeq >= 1
         ? serverSyncMeta.branchSeq
         : sub.branchSeq;
+    const clearEdit =
+      serverSyncMeta?.clearEditPending !== undefined
+        ? Boolean(serverSyncMeta.clearEditPending)
+        : true;
     return {
       ...sub,
       ticketNumber: nextTicket || sub.ticketNumber,
@@ -597,7 +823,7 @@ export function markSubmissionSyncedInList<T extends NotaSubmission>(
       syncStatus: 'synced',
       approvalSyncPending: false,
       parafSyncPending: false,
-      editSyncPending: false,
+      editSyncPending: clearEdit ? false : Boolean(sub.editSyncPending),
       lastSyncedAtIso: syncedAtIso,
     };
   });
@@ -629,7 +855,7 @@ export function extractRemoteRows(payload: unknown): Record<string, unknown>[] {
 export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSubmission | null {
   const ticketNumber = String(raw.ticketNumber || raw.ticket_number || '').trim();
   const cabangRaw = String(raw.cabang || raw.sheetName || '').trim();
-  const matchedBranch = BRANCHES.find((b) => b.toLowerCase() === cabangRaw.toLowerCase());
+  const matchedBranch = resolveBranchName(cabangRaw);
   if (!ticketNumber || !matchedBranch) return null;
 
   let parsedItems: NotaItem[] = [];
@@ -663,7 +889,9 @@ export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSub
 
   const computedTotal = normalizedItems.reduce((sum, it) => sum + (Number(it.total) || 0), 0);
   const grandTotal = Number(raw.grandTotal) || computedTotal;
-  const status = String(raw.status || '').trim() === 'Disetujui' ? 'Disetujui' : 'Perlu Diperiksa';
+  const status: NotaSubmission['status'] = isSubmissionVerified(raw)
+    ? 'Disetujui'
+    : 'Perlu Diperiksa';
   const metodeRaw = String(raw.metodePembayaran || 'Tunai').trim();
   const metodePembayaran: NotaSubmission['metodePembayaran'] =
     metodeRaw === 'Transfer' || metodeRaw === 'QRIS' ? metodeRaw : 'Tunai';
@@ -680,7 +908,7 @@ export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSub
     namaKacab: String(raw.namaKacab || ''),
     namaVendor: String(raw.namaVendor || ''),
     alamatVendor: String(raw.alamatVendor || ''),
-    noPonselVendor: String(raw.noPonselVendor || ''),
+    noPonselVendor: normalizeIndonesianPhone(raw.noPonselVendor as string | number | null | undefined),
     metodePembayaran,
     items: normalizedItems,
     grandTotal,
@@ -705,6 +933,7 @@ export function normalizeRemoteSubmission(raw: Record<string, unknown>): NotaSub
     lastEditedBy:
       raw.lastEditedBy === 'public' || raw.lastEditedBy === 'admin' ? raw.lastEditedBy : null,
     lastSyncedAtIso: raw.lastSyncedAtIso ? String(raw.lastSyncedAtIso) : null,
+    sheetName: raw.sheetName ? String(raw.sheetName).trim() : cabangRaw || matchedBranch,
   };
 }
 
@@ -810,7 +1039,7 @@ export function mergeRemoteAndLocalSubmissions(
         existing.parafSyncPending === true ||
         existing.editSyncPending === true;
 
-      const preserveLocalEdit = existing.editSyncPending === true;
+      const preserveLocalEdit = shouldPreserveLocalEdit(existing, remote);
       const mergedItems: NotaItem[] = preserveLocalEdit
         ? existing.items
         : remote.items.length > 0
@@ -864,13 +1093,27 @@ export function mergeRemoteAndLocalSubmissions(
         parafKacab: existing.parafSyncPending
           ? existing.parafKacab
           : remote.parafKacab || existing.parafKacab,
-        status: existing.approvalSyncPending ? existing.status : remote.status,
-        approvedAtIso: existing.approvalSyncPending ? existing.approvedAtIso : remote.approvedAtIso,
-        approvedAtText: existing.approvalSyncPending ? existing.approvedAtText : remote.approvedAtText,
-        nomorNotaManual: existing.approvalSyncPending
-          ? existing.nomorNotaManual
-          : remote.nomorNotaManual,
-        approvedSeq: existing.approvalSyncPending ? existing.approvedSeq : remote.approvedSeq,
+        status:
+          existing.approvalSyncPending || isSubmissionVerified(existing) || isSubmissionVerified(remote)
+            ? 'Disetujui'
+            : remote.status,
+        approvedAtIso:
+          existing.approvalSyncPending || (isSubmissionVerified(existing) && !remote.approvedAtIso)
+            ? existing.approvedAtIso
+            : remote.approvedAtIso || existing.approvedAtIso,
+        approvedAtText:
+          existing.approvalSyncPending || (isSubmissionVerified(existing) && !remote.approvedAtText)
+            ? existing.approvedAtText
+            : remote.approvedAtText || existing.approvedAtText,
+        nomorNotaManual:
+          existing.approvalSyncPending ||
+          (isSubmissionVerified(existing) && /menunggu\s+persetujuan/i.test(remote.nomorNotaManual))
+            ? existing.nomorNotaManual
+            : remote.nomorNotaManual,
+        approvedSeq:
+          existing.approvalSyncPending || (isSubmissionVerified(existing) && !remote.approvedSeq)
+            ? existing.approvedSeq
+            : remote.approvedSeq || existing.approvedSeq,
         syncStatus: keepLocalPending && existing.syncStatus === 'local_only' ? 'local_only' : 'synced',
         approvalSyncPending: Boolean(existing.approvalSyncPending),
         parafSyncPending: Boolean(existing.parafSyncPending),

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   BRANCHES,
   BRANCH_CODES,
+  BRANCH_LEGACY_CODES,
+  resolveBranchName,
+  getBranchSheetAliases,
   MONTH_ABBR_ID,
   WHATSAPP_TARGET_NUMBER,
   formatThousands,
@@ -23,6 +26,8 @@ import {
   isAppsScriptUrlConfigured,
   isSubmissionLocalOnly,
   getPendingSyncSubmissions,
+  isRemoteEditConfirmed,
+  shouldPreserveLocalEdit,
   markSubmissionSyncedInList,
   extractRemoteRows,
   normalizeRemoteSubmission,
@@ -44,28 +49,34 @@ import {
   buildMonthlyReportCsv,
   computeReceiptPageDimensionsMm,
   MAX_PUBLIC_EDITS,
+  isSubmissionVerified,
   getPublicEditState,
   applySubmissionEdit,
   findDeletedRecordsByTicket,
   restoreTicketsFromDeletedLists,
+  normalizeIndonesianPhone,
+  getBranchMonthlyNotmanStats,
   type NotaSubmission,
   type DeletedSubmissionRecord,
 } from './notaLogic';
 
-test('branch codes map all 10 required branches accurately with Pare first', () => {
-  assert.equal(BRANCHES.length, 10);
+test('branch codes map all 11 required branches accurately with Pare first', () => {
+  assert.equal(BRANCHES.length, 11);
   assert.equal(BRANCHES[0], 'Pare');
   assert.equal(BRANCHES[1], 'Bogor');
-  assert.equal(BRANCH_CODES.Pare, 'PAR');
+  assert.equal(BRANCH_CODES.Pare, 'PARE');
   assert.equal(BRANCH_CODES.Bogor, 'BGR');
-  assert.equal(BRANCH_CODES.Yogya, 'YGY');
+  assert.equal(BRANCH_CODES.Bandung, 'BDG');
+  assert.equal(BRANCH_CODES.Jogja, 'DIY');
   assert.equal(BRANCH_CODES.Lampung, 'LPG');
+  assert.equal(BRANCH_CODES.Serang, 'SRG');
   assert.equal(BRANCH_CODES.Medan, 'MDN');
   assert.equal(BRANCH_CODES.Makassar, 'MKS');
-  assert.equal(BRANCH_CODES.Bekasi, 'BKS');
-  assert.equal(BRANCH_CODES.Semarang, 'SMG');
   assert.equal(BRANCH_CODES.Surabaya, 'SBY');
-  assert.equal(BRANCH_CODES.Solo, 'SLO');
+  assert.equal(BRANCH_CODES.Semarang, 'SMG');
+  assert.equal(BRANCH_CODES.Bekasi, 'BKS');
+  assert.deepEqual(BRANCH_LEGACY_CODES.Pare, ['PAR']);
+  assert.deepEqual(BRANCH_LEGACY_CODES.Jogja, ['YGY']);
 });
 
 test('thousand separator and Rupiah parsing work reliably', () => {
@@ -306,7 +317,7 @@ test('monthly report helpers aggregate branch counts, totals, shares, and empty 
 
   const submissions: NotaSubmission[] = [
     makeSubmission({ id: '1', cabang: 'Bogor', tanggalNota: '2026-11-27', grandTotal: 465000, status: 'Perlu Diperiksa' }),
-    makeSubmission({ id: '2', cabang: 'Yogya', tanggalNota: '2026-11-27', grandTotal: 350000, status: 'Disetujui' }),
+    makeSubmission({ id: '2', cabang: 'Jogja', tanggalNota: '2026-11-27', grandTotal: 350000, status: 'Disetujui' }),
     makeSubmission({ id: '3', cabang: 'Bogor', tanggalNota: '2026-11-10', grandTotal: 185000, status: 'Disetujui' }),
     makeSubmission({ id: '4', cabang: 'Medan', tanggalNota: '2026-10-15', grandTotal: 500000, status: 'Disetujui' }),
   ];
@@ -322,7 +333,7 @@ test('monthly report helpers aggregate branch counts, totals, shares, and empty 
   assert.equal(novAll.totalNominal, 1000000);
   assert.equal(novAll.approvedNominal, 535000);
   assert.equal(novAll.pendingNominal, 465000);
-  assert.equal(novAll.branchBreakdown.length, 10);
+  assert.equal(novAll.branchBreakdown.length, 11);
   assert.equal(novAll.branchBreakdown[0].cabang, 'Pare');
   assert.equal(novAll.branchBreakdown[1].cabang, 'Bogor');
 
@@ -332,10 +343,10 @@ test('monthly report helpers aggregate branch counts, totals, shares, and empty 
   assert.equal(bogorRow.totalNominal, 650000);
   assert.equal(bogorRow.sharePercent, 65);
 
-  const yogyaRow = novAll.branchBreakdown.find((b) => b.cabang === 'Yogya');
-  assert.ok(yogyaRow);
-  assert.equal(yogyaRow.totalNominal, 350000);
-  assert.equal(yogyaRow.sharePercent, 35);
+  const jogjaRow = novAll.branchBreakdown.find((b) => b.cabang === 'Jogja');
+  assert.ok(jogjaRow);
+  assert.equal(jogjaRow.totalNominal, 350000);
+  assert.equal(jogjaRow.sharePercent, 35);
 
   const novBogor = getMonthlyReportSummary(submissions, '2026-11', 'Bogor');
   assert.equal(novBogor.totalCount, 2);
@@ -540,8 +551,8 @@ test('resolveProofImageSrc converts Google Drive links to direct thumbnail URLs'
 test('mergeRemoteAndLocalSubmissions preserves local item buktiBase64 when remote strips it', () => {
   const localSub = makeSubmission({
     id: 'local-proof-1',
-    ticketNumber: 'YGY-261207-002',
-    cabang: 'Yogya',
+    ticketNumber: 'DIY-261207-002',
+    cabang: 'Jogja',
     syncStatus: 'synced',
     items: [
       {
@@ -560,10 +571,10 @@ test('mergeRemoteAndLocalSubmissions preserves local item buktiBase64 when remot
   const remoteRows = [
     {
       id: 'local-proof-1',
-      ticketNumber: 'YGY-261207-002',
-      cabang: 'Yogya',
+      ticketNumber: 'DIY-261207-002',
+      cabang: 'Jogja',
       status: 'Disetujui',
-      nomorNotaManual: 'KILC/YOGYA/NotMan/2026/DES/001',
+      nomorNotaManual: 'KILC/JOGJA/NotMan/2026/DES/001',
       items: JSON.stringify([
         {
           id: 'item-1',
@@ -631,7 +642,7 @@ test('Pare branch has Atasan Langsung label and no maximum submission quota limi
   });
 
   const pareTicket = generateTicketNumber('Pare', new Date(2026, 11, 10, 9, 0, 0), []);
-  assert.equal(pareTicket.ticketNumber, 'PAR-261210-001');
+  assert.equal(pareTicket.ticketNumber, 'PARE-261210-001');
   const pareNota = generateManualNotaNumber('Pare', new Date(2026, 11, 10, 9, 0, 0), []);
   assert.equal(pareNota.nomorNotaManual, 'KILC/PARE/NotMan/2026/DES/001');
 });
@@ -801,10 +812,10 @@ test('public edit is limited strictly to 1x while admin can edit unlimited times
   const original = makeSubmission({
     id: 'edit-sub-1',
     ticketNumber: 'BGR-261222-001',
-    status: 'Disetujui',
-    nomorNotaManual: 'KILC/BOGOR/NotMan/2026/DES/001',
-    approvedAtText: '22/12/2026, 10:00:00 WIB',
-    approvedSeq: 1,
+    status: 'Perlu Diperiksa',
+    nomorNotaManual: 'MENUNGGU PERSETUJUAN ADMIN',
+    approvedAtText: null,
+    approvedSeq: null,
     parafPengaju: 'data:image/png;base64,PENGAJU',
     parafKacab: 'data:image/png;base64,KACAB',
     items: [{ id: 'it-1', namaItem: 'Tinta', qty: 1, hargaSatuan: 50000, total: 50000 }],
@@ -818,6 +829,8 @@ test('public edit is limited strictly to 1x while admin can edit unlimited times
     used: 0,
     remaining: 1,
     maxEdits: 1,
+    lockedByVerification: false,
+    lockReason: 'none',
   });
 
   // Admin edits twice first: must NOT consume public edit allowance
@@ -834,8 +847,6 @@ test('public edit is limited strictly to 1x while admin can edit unlimited times
   assert.equal(adminEdit1.submission.grandTotal, 90000);
   assert.equal(adminEdit1.submission.publicEditCount, 0);
   assert.equal(adminEdit1.submission.adminEditCount, 1);
-  assert.equal(adminEdit1.submission.status, 'Disetujui');
-  assert.equal(adminEdit1.submission.nomorNotaManual, 'KILC/BOGOR/NotMan/2026/DES/001');
   assert.equal(adminEdit1.submission.parafPengaju, 'data:image/png;base64,PENGAJU');
   assert.equal(adminEdit1.submission.editSyncPending, true);
 
@@ -870,6 +881,8 @@ test('public edit is limited strictly to 1x while admin can edit unlimited times
     used: 1,
     remaining: 0,
     maxEdits: 1,
+    lockedByVerification: false,
+    lockReason: 'limit',
   });
 
   // Second public edit must be blocked
@@ -898,10 +911,90 @@ test('public edit is limited strictly to 1x while admin can edit unlimited times
   }
 });
 
+test('verified tickets (Disetujui / Diverifikasi / approved metadata) are locked from editing for BOTH public and admin roles', () => {
+  const verified = makeSubmission({
+    id: 'nota-1798006706614-b4yl',
+    ticketNumber: 'BGR-261223-005',
+    status: 'Disetujui',
+    nomorNotaManual: 'KILC/BOGOR/NotMan/2026/DES/007',
+    approvedAtIso: '2026-12-24T08:06:41.590Z',
+    approvedAtText: '24/12/2026, 15:06:41 WIB',
+    publicEditCount: 0,
+  });
+
+  assert.equal(isSubmissionVerified(verified), true);
+  assert.equal(isSubmissionVerified({ status: 'disetujui' }), true);
+  assert.equal(isSubmissionVerified({ status: 'Telah Diverifikasi' }), true);
+  assert.equal(isSubmissionVerified({ status: 'Perlu Diperiksa', approvedAtText: '24/12/2026, 15:06:41 WIB' }), true);
+  assert.equal(isSubmissionVerified({ status: 'Perlu Diperiksa', nomorNotaManual: 'KILC/BOGOR/NotMan/2026/DES/007' }), true);
+  assert.equal(isSubmissionVerified({ status: 'Belum Diverifikasi' }), false);
+  assert.equal(isSubmissionVerified({ status: 'Perlu Diperiksa', nomorNotaManual: 'MENUNGGU PERSETUJUAN ADMIN' }), false);
+
+  const state = getPublicEditState(verified, 0);
+  assert.equal(state.allowed, false);
+  assert.equal(state.lockedByVerification, true);
+  assert.equal(state.lockReason, 'verified');
+  assert.equal(state.remaining, 1);
+
+  const pubAttempt = applySubmissionEdit(
+    verified,
+    { namaVendor: 'Tidak Boleh Diubah' },
+    'public',
+    '2026-12-24T04:00:00.000Z',
+    '24/12/2026, 11:00:00 WIB'
+  );
+  assert.equal(pubAttempt.ok, false);
+  if (!pubAttempt.ok) {
+    assert.match(pubAttempt.error, /diverifikasi/i);
+  }
+
+  const adminAttempt = applySubmissionEdit(
+    verified,
+    { namaVendor: 'Tidak Boleh Diubah Admin' },
+    'admin',
+    '2026-12-24T04:05:00.000Z',
+    '24/12/2026, 11:05:00 WIB'
+  );
+  assert.equal(adminAttempt.ok, false);
+  if (!adminAttempt.ok) {
+    assert.match(adminAttempt.error, /diverifikasi/i);
+  }
+
+  // Remote row with lowercase status or approved metadata normalizes to Disetujui
+  const normalized = normalizeRemoteSubmission({
+    id: 'remote-ver-1',
+    ticketNumber: 'BGR-261223-005',
+    cabang: 'Bogor',
+    status: 'sudah diverifikasi',
+    items: [],
+  });
+  assert.equal(normalized?.status, 'Disetujui');
+
+  // Merge never downgrades a verified local record even if remote row is stale
+  const merged = mergeRemoteAndLocalSubmissions(
+    [verified],
+    [
+      {
+        id: 'nota-1798006706614-b4yl',
+        ticketNumber: 'BGR-261223-005',
+        cabang: 'Bogor',
+        status: 'Perlu Diperiksa',
+        nomorNotaManual: 'MENUNGGU PERSETUJUAN ADMIN',
+        items: [],
+      },
+    ],
+    [],
+    []
+  );
+  assert.equal(merged[0].status, 'Disetujui');
+  assert.equal(merged[0].nomorNotaManual, 'KILC/BOGOR/NotMan/2026/DES/007');
+  assert.equal(merged[0].approvedAtText, '24/12/2026, 15:06:41 WIB');
+});
+
 test('mergeRemoteAndLocalSubmissions preserves pending edits and edit counts; sync queue handles edit_nota', () => {
   const editedLocal = makeSubmission({
     id: 'nota-edit-sync',
-    ticketNumber: 'PAR-261222-001',
+    ticketNumber: 'PARE-261222-001',
     cabang: 'Pare',
     namaVendor: 'Vendor Baru Lokal',
     grandTotal: 250000,
@@ -923,7 +1016,7 @@ test('mergeRemoteAndLocalSubmissions preserves pending edits and edit counts; sy
   const staleRemoteRows = [
     {
       id: 'nota-edit-sync',
-      ticketNumber: 'PAR-261222-001',
+      ticketNumber: 'PARE-261222-001',
       cabang: 'Pare',
       namaVendor: 'Vendor Lama Sheet',
       grandTotal: 100000,
@@ -958,8 +1051,8 @@ test('findDeletedRecordsByTicket matches case-insensitively and ignores unrelate
     },
     {
       id: 'del-2',
-      ticketNumber: 'YGY-261222-001',
-      cabang: 'Yogya',
+      ticketNumber: 'DIY-261222-001',
+      cabang: 'Jogja',
       namaPengaju: 'Ani',
       deletedAtIso: '2026-12-22T05:01:00.000Z',
       deletedAtText: '22/12/2026, 12:01:00 WIB',
@@ -969,13 +1062,13 @@ test('findDeletedRecordsByTicket matches case-insensitively and ignores unrelate
   const found = findDeletedRecordsByTicket(deleted, 'bgr-261222-002');
   assert.equal(found.length, 1);
   assert.equal(found[0].reason, 'Duplikat pengajuan');
-  assert.equal(findDeletedRecordsByTicket(deleted, 'PAR-261222-099').length, 0);
+  assert.equal(findDeletedRecordsByTicket(deleted, 'PARE-261222-099').length, 0);
 });
 
 test('restoreTicketsFromDeletedLists removes target ticket from deleted lists without affecting others', () => {
   const restored = restoreTicketsFromDeletedLists(
     ['BGR-261223-005'],
-    ['BGR-261223-005', 'YGY-261207-001'],
+    ['BGR-261223-005', 'DIY-261207-001'],
     ['nota-1234', 'nota-BGR-261223-005-x', 'nota-other'],
     [
       {
@@ -987,34 +1080,34 @@ test('restoreTicketsFromDeletedLists removes target ticket from deleted lists wi
       },
       {
         id: 'nota-other',
-        ticketNumber: 'YGY-261207-001',
-        cabang: 'Yogya',
+        ticketNumber: 'DIY-261207-001',
+        cabang: 'Jogja',
         deletedAtIso: '2026-12-22T11:00:00Z',
         deletedAtText: '22/12/2026, 18:00:00 WIB',
       },
     ]
   );
 
-  assert.deepEqual(restored.deletedTickets, ['YGY-261207-001']);
+  assert.deepEqual(restored.deletedTickets, ['DIY-261207-001']);
   assert.deepEqual(restored.deletedIds, ['nota-other']);
-  assert.deepEqual(restored.deletedRecords.map((r) => r.ticketNumber), ['YGY-261207-001']);
+  assert.deepEqual(restored.deletedRecords.map((r) => r.ticketNumber), ['DIY-261207-001']);
   assert.equal(restored.restoredCount, 4);
 });
 
 test('restoreTicketsFromDeletedLists removes orphaned IDs absent from deletedRecords while keeping unrelated deletions', () => {
   const restored = restoreTicketsFromDeletedLists(
     ['BGR-261223-005'],
-    ['BGR-261223-005', 'YGY-261201-009'],
-    ['nota-1798006706614-b4yl', 'ygy-deleted-009'],
+    ['BGR-261223-005', 'DIY-261201-009'],
+    ['nota-1798006706614-b4yl', 'diy-deleted-009'],
     [],
     ['nota-1798006706614-b4yl']
   );
 
-  assert.deepEqual(restored.deletedTickets, ['YGY-261201-009']);
-  assert.deepEqual(restored.deletedIds, ['ygy-deleted-009']);
+  assert.deepEqual(restored.deletedTickets, ['DIY-261201-009']);
+  assert.deepEqual(restored.deletedIds, ['diy-deleted-009']);
   assert.equal(restored.restoredCount, 2);
 
-  // Confirm merge now accepts BGR-261223-005 while keeping YGY-261201-009 blocked
+  // Confirm merge now accepts BGR-261223-005 while keeping DIY-261201-009 blocked
   const merged = mergeRemoteAndLocalSubmissions(
     [],
     [
@@ -1028,9 +1121,9 @@ test('restoreTicketsFromDeletedLists removes orphaned IDs absent from deletedRec
         items: [],
       },
       {
-        id: 'ygy-deleted-009',
-        ticketNumber: 'YGY-261201-009',
-        cabang: 'Yogya',
+        id: 'diy-deleted-009',
+        ticketNumber: 'DIY-261201-009',
+        cabang: 'Jogja',
         namaPengaju: 'Deleted User',
         status: 'Perlu Diperiksa',
         grandTotal: 50000,
@@ -1047,3 +1140,208 @@ test('restoreTicketsFromDeletedLists removes orphaned IDs absent from deletedRec
   );
 });
 
+test('normalizeIndonesianPhone converts leading 0, 62, and stripped 8 numbers to +62 format', () => {
+  assert.equal(normalizeIndonesianPhone('0812-3456-7890'), '+6281234567890');
+  assert.equal(normalizeIndonesianPhone('81234567890'), '+6281234567890');
+  assert.equal(normalizeIndonesianPhone("'081234567890"), '+6281234567890');
+  assert.equal(normalizeIndonesianPhone('62 812 3456 7890'), '+6281234567890');
+  assert.equal(normalizeIndonesianPhone('+6281234567890'), '+6281234567890');
+  assert.equal(normalizeIndonesianPhone('021-5551234'), '+62215551234');
+  assert.equal(normalizeIndonesianPhone(''), '');
+
+  const normalized = normalizeRemoteSubmission({
+    id: 'ph-1',
+    ticketNumber: 'BGR-261224-002',
+    cabang: 'Bogor',
+    noPonselVendor: 81299887766,
+    items: [],
+  });
+  assert.equal(normalized?.noPonselVendor, '+6281299887766');
+});
+
+test('getBranchMonthlyNotmanStats counts approved and incoming notes separately and resets per month', () => {
+  const subs = [
+    // Current month (2026-12): 2 incoming, 1 approved (in cycle 1)
+    makeSubmission({
+      id: 'm1',
+      cabang: 'Bogor',
+      quotaCycle: 1,
+      status: 'Disetujui',
+      createdAtIso: '2026-12-05T08:00:00.000Z',
+      approvedAtIso: '2026-12-06T08:00:00.000Z',
+    }),
+    makeSubmission({
+      id: 'm2',
+      cabang: 'Bogor',
+      quotaCycle: 1,
+      status: 'Perlu Diperiksa',
+      createdAtIso: '2026-12-10T08:00:00.000Z',
+      approvedAtIso: null,
+    }),
+    // Previous month (2026-11): must NOT count in 2026-12
+    makeSubmission({
+      id: 'm3',
+      cabang: 'Bogor',
+      quotaCycle: 1,
+      status: 'Disetujui',
+      createdAtIso: '2026-11-20T08:00:00.000Z',
+      approvedAtIso: '2026-11-21T08:00:00.000Z',
+    }),
+    // Created in Nov, approved in Dec: approvedCount = +1 in Dec, incomingCount = 0 in Dec
+    makeSubmission({
+      id: 'm4',
+      cabang: 'Bogor',
+      quotaCycle: 1,
+      status: 'Disetujui',
+      createdAtIso: '2026-11-29T08:00:00.000Z',
+      approvedAtIso: '2026-12-02T08:00:00.000Z',
+    }),
+  ];
+
+  const decStats = getBranchMonthlyNotmanStats(subs, 'Bogor', 1, '2026-12');
+  assert.deepEqual(decStats, {
+    approvedCount: 2,
+    incomingCount: 2,
+    yearMonth: '2026-12',
+  });
+
+  // Next month reset check (2027-01)
+  const janStats = getBranchMonthlyNotmanStats(subs, 'Bogor', 1, '2027-01');
+  assert.deepEqual(janStats, {
+    approvedCount: 0,
+    incomingCount: 0,
+    yearMonth: '2027-01',
+  });
+});
+
+test('resolveBranchName and getBranchSheetAliases normalize legacy Yogya/YGY/PAR cleanly', () => {
+  assert.equal(resolveBranchName('Yogya'), 'Jogja');
+  assert.equal(resolveBranchName('yogyakarta'), 'Jogja');
+  assert.equal(resolveBranchName('YGY'), 'Jogja');
+  assert.equal(resolveBranchName('DIY'), 'Jogja');
+  assert.equal(resolveBranchName('PAR'), 'Pare');
+  assert.equal(resolveBranchName('PARE'), 'Pare');
+  assert.equal(resolveBranchName('Bandung'), 'Bandung');
+  assert.equal(resolveBranchName('SRG'), 'Serang');
+  assert.equal(resolveBranchName('Solo'), null);
+  assert.deepEqual(getBranchSheetAliases('Jogja'), ['Jogja', 'Yogya']);
+  assert.deepEqual(getBranchSheetAliases('Bandung'), ['Bandung']);
+
+  const normalized = normalizeRemoteSubmission({
+    id: 'legacy-yogya-1',
+    ticketNumber: 'YGY-261127-001',
+    cabang: 'Yogya',
+    sheetName: 'Yogya',
+    items: [],
+  });
+  assert.ok(normalized);
+  assert.equal(normalized.cabang, 'Jogja');
+  assert.equal(normalized.sheetName, 'Yogya');
+});
+
+test('generateTicketNumber skips legacy PAR and YGY ticket sequences', () => {
+  const date = new Date(2026, 11, 29, 10, 0, 0);
+  const pareNext = generateTicketNumber('Pare', date, [
+    { branchSeq: 1, cabang: 'Pare', ticketNumber: 'PAR-261210-004' },
+  ]);
+  assert.equal(pareNext.branchSeq, 5);
+  assert.equal(pareNext.ticketNumber, 'PARE-261229-005');
+
+  const jogjaNext = generateTicketNumber('Jogja', date, [
+    { branchSeq: 2, cabang: 'Jogja', ticketNumber: 'YGY-261127-007' },
+  ]);
+  assert.equal(jogjaNext.branchSeq, 8);
+  assert.equal(jogjaNext.ticketNumber, 'DIY-261229-008');
+});
+
+test('isRemoteEditConfirmed requires explicit update confirmation or matching timestamp', () => {
+  const local = { lastEditedAtIso: '2026-12-29T10:00:00.000Z' };
+  assert.equal(isRemoteEditConfirmed(local, { status: 'success', updated: true }), true);
+  assert.equal(isRemoteEditConfirmed(local, { status: 'success', lastEditedAtIso: '2026-12-29T10:00:00.000Z' }), true);
+  assert.equal(isRemoteEditConfirmed(local, { status: 'success' }), false);
+  assert.equal(isRemoteEditConfirmed(local, { status: 'success', duplicate: true }), false);
+  assert.equal(isRemoteEditConfirmed(local, { status: 'error', updated: true }), false);
+  assert.equal(isRemoteEditConfirmed(local, { ok: false, updated: true }), false);
+  assert.equal(isRemoteEditConfirmed(local, { status: 'success', updated: false }), false);
+  assert.equal(isRemoteEditConfirmed(local, null), false);
+});
+
+test('shouldPreserveLocalEdit and mergeRemoteAndLocalSubmissions keep newer local edits and replaced proofs', () => {
+  assert.equal(
+    shouldPreserveLocalEdit({ editSyncPending: true, lastEditedAtIso: null }, { lastEditedAtIso: '2026-12-29T12:00:00.000Z' }),
+    true
+  );
+  assert.equal(
+    shouldPreserveLocalEdit({ editSyncPending: false, lastEditedAtIso: '2026-12-29T12:00:00.000Z' }, { lastEditedAtIso: null }),
+    true
+  );
+  assert.equal(
+    shouldPreserveLocalEdit({ editSyncPending: false, lastEditedAtIso: '2026-12-29T12:00:00.000Z' }, { lastEditedAtIso: '2026-12-29T11:00:00.000Z' }),
+    true
+  );
+  assert.equal(
+    shouldPreserveLocalEdit({ editSyncPending: false, lastEditedAtIso: '2026-12-29T10:00:00.000Z' }, { lastEditedAtIso: '2026-12-29T11:00:00.000Z' }),
+    false
+  );
+
+  const localEdited = makeSubmission({
+    id: 'nota-edit-proof',
+    ticketNumber: 'BDG-261229-001',
+    cabang: 'Bandung',
+    namaVendor: 'Vendor Revisi Baru',
+    editSyncPending: false,
+    lastEditedAtIso: '2026-12-29T12:00:00.000Z',
+    items: [
+      {
+        id: 'item-a',
+        namaItem: 'Spanduk Revisi',
+        qty: 1,
+        hargaSatuan: 150000,
+        total: 150000,
+        buktiNama: 'baru.jpg',
+        buktiType: 'image/jpeg',
+        buktiBase64: 'data:image/jpeg;base64,NEW_PROOF',
+        buktiUrl: '',
+      },
+    ],
+    grandTotal: 150000,
+  });
+
+  const staleRemote = [
+    {
+      id: 'nota-edit-proof',
+      ticketNumber: 'BDG-261229-001',
+      cabang: 'Bandung',
+      namaVendor: 'Vendor Lama',
+      lastEditedAtIso: '2026-12-29T10:00:00.000Z',
+      items: JSON.stringify([
+        {
+          id: 'item-a',
+          namaItem: 'Spanduk Lama',
+          qty: 1,
+          hargaSatuan: 100000,
+          total: 100000,
+          buktiNama: 'lama.jpg',
+          buktiUrl: 'https://drive.google.com/file/d/OLD_FILE/view',
+        },
+      ]),
+      grandTotal: 100000,
+    },
+  ];
+
+  const merged = mergeRemoteAndLocalSubmissions([localEdited], staleRemote, [], []);
+  assert.equal(merged[0].namaVendor, 'Vendor Revisi Baru');
+  assert.equal(merged[0].grandTotal, 150000);
+  assert.equal(merged[0].items[0].buktiBase64, 'data:image/jpeg;base64,NEW_PROOF');
+  assert.equal(merged[0].items[0].buktiUrl, '');
+
+  // clearEditPending: false preserves editSyncPending flag when server did not confirm edit
+  const keptPending = markSubmissionSyncedInList(
+    [{ ...localEdited, editSyncPending: true }],
+    'nota-edit-proof',
+    '2026-12-29T12:05:00.000Z',
+    { clearEditPending: false }
+  );
+  assert.equal(keptPending[0].editSyncPending, true);
+  assert.equal(keptPending[0].syncStatus, 'synced');
+});
